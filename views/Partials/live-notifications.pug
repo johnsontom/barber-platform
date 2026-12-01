@@ -1,0 +1,6 @@
+if user && (user.role === "customer" || user.role === "barber")
+  link(rel="stylesheet" href="/css/live-notifications.css")
+  .live-notification-region(data-live-notifications data-token=typeof platformToken === "undefined" ? "" : platformToken)
+    .live-notification-status(role="status" aria-live="polite" data-live-status)
+    .live-notification-toasts(aria-live="polite" aria-relevant="additions" data-live-toasts)
+  script(src="/js/live-notifications.js?v=1" defer)
