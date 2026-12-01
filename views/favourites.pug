@@ -1,0 +1,37 @@
+//- FavouriteSalon example: the controller supplies entities and this page displays them.
+extends platform-layout
+
+block styles
+  link(rel="stylesheet" href="/css/favourites.css")
+
+block content
+  header.favourites-heading
+    p.eyebrow YOUR SHORTLIST
+    h1 My favourite salons
+    p Save salons you like and find them here when you're ready to book.
+    a.app-button.app-button-secondary(href="/#discover") Browse salons
+
+  if notice
+    p.favourites-notice(role="status")= notice
+
+  if favourites.length
+    .favourites-grid
+      each favourite in favourites
+        article.platform-panel.favourite-card
+          if favourite.cover_image
+            img.favourite-cover(src=favourite.cover_image alt=favourite.salon_name + " salon" loading="lazy")
+          p.eyebrow= favourite.category_name
+          h2= favourite.salon_name
+          p= favourite.city
+          if favourite.description
+            p= favourite.description.slice(0, 220)
+          .favourite-actions
+            a.app-button.app-button-primary(href="/salons/" + favourite.salon_id) View salon
+            form(action="/salons/" + favourite.salon_id + "/favourite/remove" method="POST")
+              input(type="hidden" name="platform_token" value=platformToken)
+              button.favourite-button(type="submit") Remove from favourites
+  else
+    section.platform-panel
+      h2 No favourite salons yet
+      p Open a salon page and choose Save to favourites to start your shortlist.
+      a.app-button.app-button-primary(href="/#discover") Find a salon

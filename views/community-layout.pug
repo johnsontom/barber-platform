@@ -1,0 +1,38 @@
+//- View: community layout. Handler locations are indexed in docs/ROUTES.md.
+doctype html
+html(lang="en")
+  head
+    meta(charset="UTF-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    meta(name="description" content="Discover Barber Finder and join conversations about local salons, your experience and new ideas.")
+    title= title || "Barber Finder community"
+    link(rel="stylesheet" href="/css/styles.css")
+    link(rel="stylesheet" href="/css/community.css")
+    include partials/theme-head
+  body.community-page
+    header.community-header
+      .community-container.community-header-inner
+        a.community-brand(href="/")
+          span.brand-mark B.
+          span Barber Finder
+        nav.community-nav(aria-label="Main navigation")
+          a(href="/") Home
+          a(href="/#discover") Discover
+          a(href="/about" aria-current=activeNav === "about" ? "page" : false) About Us
+          a(href="/forum" aria-current=activeNav === "forum" ? "page" : false) Forum
+        .community-account
+          if user
+            a.community-button.community-button-small(href="/dashboard") My account
+          else
+            a(href="/login") Sign in
+          include partials/theme-toggle
+    main.community-container
+      block content
+    footer.community-footer
+      .community-container.community-footer-inner
+        span Built around the people behind the chair.
+        nav(aria-label="Footer navigation")
+          a(href="/about") About Us
+          a(href="/forum") Community forum
+          a(href="/") Find a barber
+    script(src="/js/forum.js" defer)

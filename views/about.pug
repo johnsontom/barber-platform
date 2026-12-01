@@ -1,0 +1,41 @@
+//- View: about. Handler locations are indexed in docs/ROUTES.md.
+extends community-layout
+block content
+  section.community-hero.about-hero
+    .community-eyebrow ABOUT BARBER FINDER
+    h1 Good cuts start with good connections.
+    p.community-lede Finding your next barber should feel personal. We bring local salons, their services and the people behind the chair together in one place.
+    .community-actions
+      a.community-button(href="/#discover") Find your next barber →
+      a.community-button.community-button-outline(href="/forum") Meet the community
+  section.about-story(aria-labelledby="about-purpose")
+    div
+      p.community-eyebrow OUR PURPOSE
+      h2#about-purpose More confidence in your next appointment.
+    div
+      p Barber Finder helps you discover local salons, compare treatments and prices, explore reviews and choose a barber who suits you.
+      p Book a visit to the salon, or request a home appointment where the salon offers it. You choose a time and the salon confirms your request, with the appointment details kept in your account.
+  section.about-features(aria-label="What you can do with Barber Finder")
+    article.community-panel
+      span.about-number 01
+      h3 Discover your local talent
+      p Search by area, explore salon profiles and see the services and barbers available near you.
+    article.community-panel
+      span.about-number 02
+      h3 Make room for your next cut
+      p Choose a treatment, barber and time. Manage your appointments and message the salon when you have a question.
+    article.community-panel
+      span.about-number 03
+      h3 Help shape the experience
+      p Share an opinion, talk about a salon or suggest a new idea. Your conversations help show what matters to the community.
+  section.about-salons.community-panel
+    div
+      p.community-eyebrow FOR THE PEOPLE BEHIND THE CHAIR
+      h2 A space for your salon to grow.
+      p Present your services, manage your team and availability, and bring customer bookings and conversations together. Set your home-visit area when your team is ready to travel.
+    a.community-button(href="/register?role=barber") Join as a salon manager →
+  section.about-community
+    p.community-eyebrow BUILT WITH YOUR VOICE
+    h2 Your opinion belongs here.
+    p.community-lede Great ideas often begin with a conversation. Tell us what works, what could feel better and what you would like to see next.
+    a.community-button(href="/forum") Join the discussion →

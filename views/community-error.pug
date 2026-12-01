@@ -1,0 +1,8 @@
+//- View: community error. Handler locations are indexed in docs/ROUTES.md.
+extends community-layout
+block content
+  section.community-hero
+    p.community-eyebrow COMMUNITY FORUM
+    h1 We couldn't open that conversation.
+    p.community-lede(role="alert")= error
+    a.community-button(href="/forum") Back to the forum
