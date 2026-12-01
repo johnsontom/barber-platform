@@ -1,0 +1,42 @@
+//- View: service salons. Handler locations are indexed in docs/ROUTES.md.
+doctype html
+html(lang="en")
+  head
+    meta(charset="UTF-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title= title
+    link(rel="stylesheet" href="/css/styles.css")
+    include partials/theme-head
+  body.admin-body
+    aside.admin-sidebar
+      a.admin-brand(href="/dashboard")
+        span.brand-mark B.
+        span Barber Finder
+      include partials/theme-toggle
+      p.admin-nav-label WORKSPACE
+      a.admin-nav-link(href="/dashboard") Overview
+      a.admin-nav-link(href="/salons/manage") Manage My Salon
+      a.admin-nav-link.active(href="/salons/services") Services offered
+      a.admin-nav-link(href="/appointments/manage") Appointments
+      a.admin-nav-link(href="/") Go to Home
+    main.admin-main
+      header.admin-topbar
+        div
+          p.eyebrow SALON MANAGEMENT
+          h1 Services offered
+          p.admin-muted Choose a salon to add services, set prices and update its menu.
+        a.admin-back-link(href="/dashboard") Back to dashboard
+      section.dashboard-section
+        if salons.length
+          .dashboard-card-grid
+            each salon in salons
+              a.dashboard-feature-card(href="/salons/" + salon.id + "/services")
+                span.dashboard-card-label SERVICE MENU
+                strong= salon.name
+                p= salon.city
+                span.dashboard-card-link Add and manage services →
+        else
+          .admin-panel
+            h2 No active salons available
+            p.admin-muted Open salon management to set up your salon or check its listing status.
+            a.admin-back-link(href="/salons/manage") Manage My Salon

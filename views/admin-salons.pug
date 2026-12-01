@@ -1,0 +1,204 @@
+//- View: admin salons. Handler locations are indexed in docs/ROUTES.md.
+include mixins/admin-pagination
+
+doctype html
+html(lang="en")
+  head
+    meta(charset="UTF-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title= title
+    link(rel="stylesheet" href="/css/styles.css")
+    link(rel="stylesheet" href="/css/admin-data.css")
+    include partials/theme-head
+
+  body.admin-body
+    aside.admin-sidebar
+      a.admin-brand(href="/dashboard")
+        span.brand-mark B.
+        span Barber Finder
+      include partials/theme-toggle
+      p.admin-nav-label WORKSPACE
+      a.admin-nav-link(href="/dashboard") Overview
+      a.admin-nav-link.active(href="/admin/salons") Salon records
+      a.admin-nav-link(href="/admin/categories") Business categories
+      a.admin-nav-link(href="/admin/analytics") Platform Analytics
+      a.admin-nav-link(href="/admin/applications") Owner Applications
+      a.admin-nav-link(href="/") Go to Home
+      .admin-sidebar-bottom
+        span Administrator access
+        form(action="/logout" method="POST")
+          button.admin-logout(type="submit") Log out
+
+    main.admin-main.admin-data-page
+      header.admin-topbar
+        div
+          p.eyebrow SALON RECORDS
+          h1 Every salon, in detail.
+          p.admin-muted Find a salon and open its finances, booking history, customers and team.
+        a.admin-back-link(href="/dashboard") Dashboard
+
+      if created
+        p.admin-data-notice(role="status") Salon listing created.
+
+      .admin-data-metrics
+        article.admin-data-metric
+          span All salons
+          strong= summary.salons
+          small #{summary.active_salons} active listings
+        article.admin-data-metric
+          span Completed booking value
+          strong= money(summary.completed_value)
+          small Platform total · all time
+        article.admin-data-metric
+          span Booking fees retained
+          strong= money(summary.retained_fee_pence / 100)
+          small Collected less successful refunds · all time
+        article.admin-data-metric
+          span Pending bookings
+          strong= summary.pending_bookings
+          small Awaiting salon decisions
+        article.admin-data-metric
+          span Owner applications
+          strong= summary.pending_owners
+          a(href="/admin/applications") Review queue
+
+      section.admin-panel#records
+        .admin-panel-heading
+          div
+            p.eyebrow FIND A BUSINESS
+            h2 Salon directory
+            p.admin-muted Booking figures below: #{periodLabel}. Team and services show current records.
+        form.admin-data-filters(action="/admin/salons" method="GET")
+          .admin-field.admin-data-search
+            label(for="salon-search") Search salons
+            input#salon-search(type="search" name="q" value=state.q maxlength="100" placeholder="Salon, owner, email, address, city or ID")
+          .admin-field
+            label(for="salon-category") Business category
+            select#salon-category(name="category_slug")
+              option(value="") All categories
+              each category in categories
+                option(value=category.slug selected=state.category_slug === category.slug)= category.name + (Number(category.enabled) ? "" : " (disabled)")
+          .admin-field
+            label(for="salon-status") Listing status
+            select#salon-status(name="salon_status")
+              option(value="") All statuses
+              each status in ["active", "suspended", "banned", "deleted"]
+                option(value=status selected=state.salon_status === status)= status
+          .admin-field
+            label(for="salon-sort") Sort by
+            select#salon-sort(name="sort")
+              option(value="revenue" selected=state.sort === "revenue") Highest completed value
+              option(value="fees" selected=state.sort === "fees") Highest booking fees retained
+              option(value="bookings" selected=state.sort === "bookings") Most bookings
+              option(value="name" selected=state.sort === "name") Salon name
+              option(value="newest" selected=state.sort === "newest") Newest listing
+          .admin-field
+            label(for="start-date") Bookings from
+            input#start-date(type="date" name="start_date" value=state.start_date)
+          .admin-field
+            label(for="end-date") Bookings through
+            input#end-date(type="date" name="end_date" value=state.end_date)
+          .admin-data-actions
+            button.admin-data-button.admin-data-primary(type="submit") Search
+            a.admin-data-button(href="/admin/salons") Reset
+
+        if results.rows.length
+          .admin-data-directory
+            each salon in results.rows
+              article.admin-data-salon
+                .admin-data-salon-heading
+                  div
+                    span.admin-data-kicker #{salon.category_name} · Salon ##{salon.id} · #{salon.city}
+                    if !Number(salon.category_enabled)
+                      p.admin-muted Category disabled · hidden from customers
+                    h3
+                      a(href=salonUrl(salon.id))= salon.name
+                    p= salon.address
+                  span.admin-data-status(class="status-" + salon.status)= salon.status
+                .admin-data-owner
+                  strong= salon.owner_name || "No owner assigned"
+                  if salon.owner_email
+                    span= salon.owner_email
+                  if salon.owner_approval && salon.owner_approval !== "approved"
+                    span Owner access: #{salon.owner_approval}
+                .admin-data-mini-metrics
+                  div
+                    span Completed value
+                    strong= money(salon.completed_value)
+                  div
+                    span Booking fees retained
+                    strong= money(salon.retained_fee_pence / 100)
+                  div
+                    span Fees collected / refunded
+                    strong #{money(salon.collected_fee_pence / 100)} / #{money(salon.refunded_fee_pence / 100)}
+                  div
+                    span Bookings
+                    strong= salon.bookings
+                  div
+                    span Completed / pending
+                    strong #{salon.completed} / #{salon.pending}
+                  div
+                    span Customers
+                    strong= salon.customers
+                  div
+                    span Team / services
+                    strong #{salon.barbers} / #{salon.services}
+                  div
+                    span Salon rating · all time
+                    strong= salon.rating == null ? "No ratings" : Number(salon.rating).toFixed(1) + " / 5"
+                .admin-data-actions
+                  a.admin-data-button.admin-data-primary(href=salonUrl(salon.id)) Open full salon record
+                  a.admin-data-button(href="/admin/salons/" + salon.id + "/edit") Edit listing
+                  details.admin-data-management
+                    summary Listing actions
+                    .admin-data-actions
+                      each nextStatus in ["active", "suspended", "banned"]
+                        if nextStatus !== salon.status
+                          form(action="/admin/salons/" + salon.id + "/status" method="POST" onsubmit="return confirm('Change this salon listing status?')")
+                            input(type="hidden" name="status" value=nextStatus)
+                            button.admin-data-button(type="submit")= nextStatus === "active" ? "Restore / activate" : nextStatus === "banned" ? "Ban" : "Suspend"
+                      if salon.status !== "deleted"
+                        form(action="/admin/salons/" + salon.id + "/delete" method="POST" onsubmit="return confirm('Remove this salon from public listings?')")
+                          button.admin-data-button(type="submit") Remove listing
+                small.admin-data-caption Created #{date(salon.created_at)}
+          +recordPagination(results, pageUrl)
+        else
+          .admin-data-empty
+            h3 No salons match these filters
+            p Search another name, owner or city, or reset the filters.
+
+      details.admin-panel.admin-data-create
+        summary Create a salon listing
+        p.admin-muted Add a business and assign an approved salon owner.
+        if owners.length
+          form.admin-data-filters(action="/admin/salons" method="POST")
+            input(type="hidden" name="platform_token" value=platformToken)
+            .admin-field
+              label(for="new-category") Business category
+              select#new-category(name="category_slug" required)
+                each category in categories
+                  option(value=category.slug)= category.name + (Number(category.enabled) ? "" : " (disabled)")
+            .admin-field
+              label(for="name") Salon name
+              input#name(type="text" name="name" maxlength="150" required)
+            .admin-field
+              label(for="address") Street address and postcode
+              input#address(type="text" name="address" maxlength="255" placeholder="Building number, street and postcode" required)
+            .admin-field
+              label(for="city") City
+              input#city(type="text" name="city" maxlength="100" required)
+            .admin-field
+              label(for="owner-id") Approved owner
+              select#owner-id(name="owner_id" required)
+                option(value="") Select an approved owner
+                each owner in owners
+                  option(value=owner.id)= owner.full_name + " · " + owner.email
+            .admin-field.admin-data-search
+              label(for="description") About the salon
+              textarea#description(name="description" rows="3")
+            button.admin-data-button.admin-data-primary(type="submit") Create salon listing
+        else
+          p.admin-muted Approve an owner application before creating a listing.
+          a.admin-data-button(href="/admin/applications") Review owner applications
+
+      p.admin-data-caption Completed value includes service and home-visit travel fees for completed appointments. Booking fees use saved payment records and exclude unpaid fees. Retained fees subtract successful refunds; pending and failed refunds remain included until successful. Service and travel payments are not tracked.

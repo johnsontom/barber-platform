@@ -1,0 +1,24 @@
+mixin salonQrCard(salon)
+  article.salon-qr-card
+    .salon-qr-preview
+      if salon.qr && salon.qr.published && salon.qr.url
+        img(src="/salons/" + salon.id + "/qr.png" width="200" height="200" loading="lazy" alt="QR code for " + salon.name + " on Barber Finder")
+      else
+        p Your QR code will appear here when your salon is ready to share.
+    .salon-qr-details
+      p.salon-qr-label YOUR SALON QR CODE
+      h3= salon.name
+      if salon.city
+        p.salon-qr-city= salon.city
+      if salon.qr && salon.qr.published && salon.qr.url
+        p Customers can scan this code with their phone camera to view your salon and book on Barber Finder.
+        a.salon-qr-url(href=salon.qr.url)= salon.qr.url
+      if salon.qr && salon.qr.notice
+        p.salon-qr-notice(role="status")= salon.qr.notice
+      if salon.qr && salon.qr.published && salon.qr.url
+        .salon-qr-actions
+          a.salon-qr-button(href="/salons/" + salon.id + "/qr/print" target="_blank" rel="noopener") Print shop poster
+          a.salon-qr-button.salon-qr-button-secondary(href="/salons/" + salon.id + "/qr.png?download=1" download) Download QR image
+        p.salon-qr-help Print the poster for your shop, or use the QR image on cards and flyers.
+      else
+        a.salon-qr-url(href="/salons/" + salon.id + "/edit") Review salon details

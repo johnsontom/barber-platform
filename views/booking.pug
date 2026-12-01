@@ -1,0 +1,268 @@
+//- View: booking. Handler locations are indexed in docs/ROUTES.md.
+- const staffTitle = typeof staff_singular === "undefined" ? "Barber" : staff_singular
+- const staffPlural = typeof staff_plural === "undefined" ? "Barbers" : staff_plural
+doctype html
+html(lang="en")
+  head
+    meta(charset="UTF-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    meta(name="description" content="Choose a treatment, a salon professional and an available time at Barber Finder.")
+    title= title || "Book an appointment | Barber Finder"
+    link(rel="stylesheet" href="/css/styles.css")
+    link(rel="stylesheet" href="/css/booking.css")
+
+    include partials/theme-head
+
+  body.appointment-page.booking-page
+    header.app-topbar
+      .app-container.app-topbar-inner
+        a.app-brand(href="/")
+          span.app-brand-mark B.
+          span.app-brand-name Barber Finder
+        nav.app-topbar-links(aria-label="Booking navigation")
+          a(href="/") Home
+          a(href="/#discover") Discover
+          a(href="/appointments") My appointments
+          a(href="/messages") Messages
+          a.app-button.app-button-small.app-button-primary(href="/dashboard") Dashboard
+
+          include partials/theme-toggle
+
+    main
+      section.app-hero
+        .app-container
+          a.app-back(href=salon ? "/salons/" + salon.id : "/") &larr; Back to salon
+          p.app-eyebrow Appointment &middot; #{salon.name}
+          h1.app-title Reserve your time
+          p.app-lede Visit the salon or arrange a home visit. Choose your treatment, team member and time, then send a request for the salon to confirm.
+
+      section.app-section
+        .app-container
+          if error
+            p.app-alert.app-alert-error(role="alert")= error
+          if bookingType === "home" && homeUnavailable
+            p.app-alert.app-alert-error(role="alert")= homeUnavailable
+
+          .app-grid.two-col
+            aside.app-panel.app-summary
+              p.app-eyebrow Your visit
+              h2= salon.name
+              p.app-muted #{salon.address}, #{salon.city}
+
+              .app-rule
+
+              if selectedService
+                h3= selectedService.name
+                if selectedService.description
+                  p.app-muted= selectedService.description
+                .app-summary-row
+                  span Treatment
+                  strong= selectedService.name
+                .app-summary-row
+                  span Price
+                  strong= "£" + Number(selectedService.price).toFixed(2)
+                .app-summary-row
+                  span Duration
+                  strong #{selectedService.duration_minutes} minutes
+              else
+                p.app-muted Choose a treatment to see its price and duration here.
+
+              if selectedBarber
+                .app-summary-row
+                  span= staffTitle
+                  strong= selectedBarber.full_name
+              else
+                .app-summary-row
+                  span= staffTitle
+                  strong Choose below
+
+              .app-rule
+              if bookingType === "home"
+                p.app-eyebrow Home-visit availability
+                p.app-muted Home visits are independent of salon opening hours.
+                p.app-muted Home availability covers arrival, 20 minutes of setup and treatment at your home. Your professional can travel before or after those hours.
+              else
+                p.app-eyebrow Opening hours
+                p.app-muted= openingHoursLabel
+              p.app-help Your request reserves the time while the salon decides. No online payment is collected. You can cancel until the appointment starts.
+
+            section.app-panel
+              p.app-eyebrow Step 1 &middot; Treatment, team member and date
+              form#booking-filter.app-filter-form(method="GET" action="/booking")
+                input(type="hidden" name="salon_id" value=salon.id)
+                .app-form-grid
+                  label.app-field.app-field-full
+                    span.app-label Where would you like your appointment?
+                    select.app-select(name="booking_type")
+                      option(value="salon" selected=bookingType !== "home") At the salon
+                      option(value="home" selected=bookingType === "home" disabled=!homeEnabled) At my home#{homeEnabled ? "" : " — currently unavailable"}
+                  label.app-field
+                    span.app-label Treatment
+                    select#booking-service.app-select(name="service_id" required)
+                      option(value="") Select a treatment
+                      each item in services
+                        option(
+                          value=item.id
+                          selected=selectedService && String(selectedService.id) === String(item.id)
+                        ) #{item.name} — £#{Number(item.price).toFixed(2)} (#{item.duration_minutes} min)
+
+                  label.app-field
+                    span.app-label= staffTitle
+                    select#booking-barber.app-select(data-staff-title=staffTitle.toLowerCase() name="barber_id" required disabled=!selectedService || !barbers.length aria-describedby="barber-choice-help")
+                      option(value="")= selectedService ? "Select a " + staffTitle.toLowerCase() : "Choose a treatment first"
+                      each person in barbers
+                        option(
+                          value=person.id
+                          selected=selectedBarber && String(selectedBarber.id) === String(person.id)
+                        ) #{person.full_name}#{person.speciality ? " — " + person.speciality : ""}
+                    p#barber-choice-help.app-help(role="status" aria-live="polite")= !selectedService ? "Choose a treatment to see the " + staffPlural.toLowerCase() + " who offer it." : barbers.length ? "Only " + staffPlural.toLowerCase() + " who offer this treatment are shown." : "No " + staffPlural.toLowerCase() + " currently offer this treatment. Choose another treatment or contact the salon."
+                    script#booking-barber-options(type="application/json")!= JSON.stringify(typeof barberOptions === "undefined" ? [] : barberOptions.map(person => ({id:person.id, name:person.full_name, speciality:person.speciality, serviceIds:person.serviceIds}))).replace(/</g, "\\u003c")
+
+                  label.app-field.app-field-full
+                    span.app-label Date
+                    input.app-input(
+                      type="date"
+                      name="date"
+                      value=dateValue
+                      min=todayValue
+                      max=maxDateValue
+                      required
+                    )
+
+                .app-form-actions
+                  button#show-booking-times.app-button.app-button-primary(type="submit")= bookingType === "home" ? "Show arrival times" : "Show available times"
+                p#booking-selection-changed.app-help(hidden role="status") Show available times again to continue with your new selection.
+                noscript
+                  p.app-help Choose a treatment and show available times to load the eligible team, then select a team member and show times again.
+
+              if selectedService && selectedBarber
+                .app-rule
+                p.app-eyebrow= bookingType === "home" ? "Step 2 · Address and arrival time" : "Step 2 · Choose a time"
+                p.app-muted
+                  | #{selectedService.name} with #{selectedBarber.full_name} · #{duration} minutes · #{dateValue}
+                if barberHoursLabel
+                  p.app-help= barberHoursLabel
+
+                if slots.some(slot => slot.available) && (bookingType !== "home" || homeEnabled)
+                  form#slot-form(method="POST" action="/booking" data-home=bookingType === "home" ? "true" : "false")
+                    input(type="hidden" name="booking_token" value=bookingToken)
+                    input#fee-signature(type="hidden" name="fee_signature" value=fee ? fee.signature : "")
+                    input(type="hidden" name="booking_type" value=bookingType)
+                    input(type="hidden" name="salon_id" value=salon.id)
+                    input(type="hidden" name="service_id" value=selectedService.id)
+                    input(type="hidden" name="barber_id" value=selectedBarber.id)
+
+                    if bookingType === "home"
+                      .app-field.app-field-full
+                        .home-address-header
+                          label.app-label(for="home-address") Full home address and postcode
+                          button#use-home-location.app-button.app-button-outline.app-button-small(type="button" hidden aria-describedby="address-help") Use my location
+                        input#home-address.app-input(type="text" name="service_address" value=form.address autocomplete="street-address" minlength="10" maxlength="500" required aria-describedby="address-help home-location-status")
+                      p#address-help.app-help Enter a precise UK address, or use your current location to fill it in. Device location can be approximate: check the address and add any flat or house details. Your address is shared with the salon handling your request.
+                      p#home-location-status.app-help(role="status" aria-live="polite" hidden)
+                      details#home-location-help.home-location-help.app-help(hidden)
+                        summary How to enable location
+                        ol
+                          li Chrome or Edge: click the site controls icon to the left of the address bar, open Site settings, and set Location to Allow.
+                          li Firefox: click the location or permissions icon beside the address bar and clear the blocked Location permission. When asked again, choose Allow.
+                          li On Windows, open Settings → Privacy &amp; security → Location. Turn on Location services, Let apps access your location, and Let desktop apps access your location.
+                        p Reload this booking page, click Use my location, and allow access if prompted. You can also enter your full address manually.
+                        p#home-location-details(hidden)
+                      if homeCoverageMiles
+                        p.app-help This salon covers up to #{homeCoverageMiles} miles for the outward and return road journeys combined.
+                      p.app-help Choose the time you want your professional to arrive. We will check the road journey and full diary before offering a quote.
+                      input#home-quote-id(type="hidden" name="home_quote_id" value="")
+
+                    .slot-grid(role="radiogroup" aria-label="Available appointment times")
+                      each slot in slots
+                        label.slot-option(
+                          class=slot.available ? "" : "slot-unavailable"
+                        )
+                          input(
+                            type="radio"
+                            name="appointment_at"
+                            value=slot.value
+                            data-time=slot.time
+                            required=slot.available
+                            disabled=!slot.available
+                          )
+                          span.slot-time= slot.time
+                          if !slot.available
+                            span.slot-reason= slot.reason === "booked" ? "Taken" : slot.reason === "hours" ? "Outside hours" : slot.reason === "off" ? "Off shift" : "Past"
+                          else
+                            span.slot-reason= bookingType === "home" ? "Check travel" : "Available"
+
+                    if bookingType === "home"
+                      button#check-home.app-button.app-button-outline(type="button") Check arrival and price
+                      p#home-status.app-help(role="status" aria-live="polite") Enter your address and choose an arrival time.
+                      p.app-help Your professional has 20 minutes to set up after arrival. Your full treatment duration starts after setup; the service price stays the same.
+                      section#home-quote.home-quote(hidden aria-label="Home visit quote")
+                        h3 Your home visit quote
+                        p#quoted-address.app-muted
+                        dl.quote-breakdown
+                          each item in [{key: "servicePrice", label: "Service price"}, {key: "outbound", label: "Outbound road journey"}, {key: "returnJourney", label: "Return road journey"}, {key: "roundTripMiles", label: "Round-trip distance"}, {key: "travelFee", label: "Travel fee"}, {key: "serviceMinutes", label: "Service duration"}, {key: "departure", label: "Estimated salon departure"}, {key: "arrival", label: "Arrival at your home"}, {key: "setupMinutes", label: "Setup time"}, {key: "treatmentStart", label: "Treatment starts"}, {key: "completion", label: "Estimated service completion"}, {key: "returned", label: "Estimated return to salon"}, {key: "reserved", label: "Diary reserved, including buffers"}, {key: "total", label: "Service and travel subtotal"}]
+                            div
+                              dt= item.label
+                              dd(data-quote-field=item.key)
+                        if fee
+                          dl.quote-breakdown
+                            each item in [{key:"platformFee",label:"Barber Finder platform booking fee"},{key:"grandTotal",label:"Total appointment cost"},{key:"payNow",label:"Pay online now"},{key:"salonPayable",label:"Pay to the salon separately"}]
+                              div
+                                dt= item.label
+                                dd(data-quote-field=item.key)
+                        p.app-help Travel times are estimates. The road journey and availability are checked again when you submit. Service and travel are paid to the salon separately.
+                        p.app-help Powered by Google Maps
+                      noscript
+                        p.app-alert.app-alert-error Enable JavaScript to verify a home visit and review its quote.
+
+                    label.app-field.app-field-full
+                      span.app-label Anything we should know? (optional)
+                      textarea.app-input(
+                        name="notes"
+                        rows="3"
+                        maxlength="1000"
+                        placeholder="Accessibility needs, treatment preferences, or anything your professional should know."
+                      )= form.notes
+
+                    if fee && bookingType === "salon"
+                      dl.quote-breakdown
+                        div
+                          dt Service price
+                          dd £#{fee.salonPayable}
+                        div
+                          dt Barber Finder platform booking fee
+                          dd £#{fee.platformFee}
+                        div
+                          dt Total appointment cost
+                          dd £#{fee.grandTotal}
+                        div
+                          dt Pay online now
+                          dd £#{fee.payNow}
+                        div
+                          dt Pay to the salon separately
+                          dd £#{fee.salonPayable}
+                    if fee
+                      p.app-help The platform booking fee is refunded if you or the salon cancels before completion. Bank processing takes additional time. A paid request still needs salon confirmation.
+
+                    .app-form-actions
+                      button#slot-submit.app-button.app-button-primary(type="submit")= fee && fee.feePence ? "Continue to booking fee payment" : "Request this booking"
+                      a.app-button.app-button-outline(href="/appointments") My appointments
+
+                    p#slot-summary.app-help Choose a time above to continue.
+                else
+                  .app-empty
+                    strong No times available for this date
+                    p Try another day, or choose a different team member or treatment.
+              else
+                .app-empty
+                  strong Choose a treatment and a team member
+                  p The available times for the selected day will appear here.
+
+    footer.app-footer
+      .app-container.app-footer-inner
+        span
+          strong B.
+          |  Barber Finder
+        span © 2026 Barber Finder ·
+
+    script(src="/js/booking.js?v=categories-1" defer)

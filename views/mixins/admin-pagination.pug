@@ -1,0 +1,8 @@
+mixin recordPagination(result, makeUrl, parameter = "page", anchor = "records")
+  nav.admin-data-pagination(aria-label="Record pages")
+    p.admin-muted(role="status") Showing #{result.start}–#{result.end} of #{result.total} records · Page #{result.page} of #{result.pages}
+    .admin-data-actions
+      if result.page > 1
+        a.admin-data-button(href=makeUrl(result.page - 1, parameter, anchor)) Previous
+      if result.page < result.pages
+        a.admin-data-button(href=makeUrl(result.page + 1, parameter, anchor)) Next

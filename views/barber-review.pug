@@ -1,0 +1,98 @@
+//- View: barber review. Handler locations are indexed in docs/ROUTES.md.
+- const staffTitle = typeof staff_singular === "undefined" ? "Barber" : staff_singular
+- const staffPlural = typeof staff_plural === "undefined" ? "Barbers" : staff_plural
+
+doctype html
+html(lang="en")
+  head
+    meta(charset="UTF-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1.0")
+    link(rel="stylesheet", href="/css/styles.css")
+    title Rate #{barber.full_name} | Barber Finder
+
+    include partials/theme-head
+
+  body
+    main.barber-review-page
+      section.barber-review-card
+        .page-theme-controls
+          include partials/theme-toggle
+        a.back-link(href="/salons/" + barber.salon_id) ← Back to salon
+
+        .review-heading
+          span.review-eyebrow Barber Finder
+          h1= "Rate your " + staffTitle.toLowerCase()
+          p.barber-review-subtitle
+            | How was your experience with 
+            strong= barber.full_name
+            | ?
+
+        .review-salon
+          .salon-icon B
+          .salon-info
+            span.salon-label= "YOUR " + staffTitle.toUpperCase()
+            strong= barber.full_name
+            span.salon-name= barber.salon_name
+
+        if error
+          p.barber-message.barber-message-error(role="alert")= error
+
+        form.barber-review-form(
+          action="/barbers/" + barber.id + "/reviews"
+          method="POST"
+        )
+          .field-group
+            label(for="rating") Your rating
+            input#rating(type="hidden" name="rating" value="5" required)
+
+            .star-rating(role="group" aria-label="Choose your rating")
+              button.star-button(
+                type="button"
+                data-rating="1"
+                aria-label="1 star"
+                aria-pressed="false"
+              ) ★
+              button.star-button(
+                type="button"
+                data-rating="2"
+                aria-label="2 stars"
+                aria-pressed="false"
+              ) ★
+              button.star-button(
+                type="button"
+                data-rating="3"
+                aria-label="3 stars"
+                aria-pressed="false"
+              ) ★
+              button.star-button(
+                type="button"
+                data-rating="4"
+                aria-label="4 stars"
+                aria-pressed="false"
+              ) ★
+              button.star-button(
+                type="button"
+                data-rating="5"
+                aria-label="5 stars"
+                aria-pressed="true"
+              ) ★
+
+            p#rating-label.rating-label Excellent
+
+          .field-group
+            label(for="comment") Tell us about your experience
+            textarea#comment(
+              name="comment"
+              rows="5"
+              maxlength="1000"
+              placeholder="How was the service, atmosphere and overall experience?"
+            )
+            p.field-hint Your feedback helps others find the right professional.
+
+          button.submit-review(type="submit")
+            span Submit review
+            span(aria-hidden="true") →
+
+        p.review-footer Your honest feedback helps our salon community grow.
+
+    script(src="/js/barber-review.js" defer)

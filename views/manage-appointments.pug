@@ -1,0 +1,197 @@
+//- View: manage appointments. Handler locations are indexed in docs/ROUTES.md.
+include mixins/booking-reference-search
+include mixins/customer-appointment-pagination
+include mixins/appointment-fold-toggle
+
+doctype html
+html(lang="en")
+  head
+    meta(charset="UTF-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title= title || "Manage appointments | Barber Finder"
+    link(rel="stylesheet" href="/css/styles.css")
+    link(rel="stylesheet" href="/css/booking.css")
+    link(rel="stylesheet" href="/css/booking-reference-search.css")
+    link(rel="stylesheet" href="/css/customer-appointment-pagination.css")
+    link(rel="stylesheet" href="/css/appointment-lists.css")
+
+    include partials/theme-head
+
+  body.appointment-page.booking-page
+    header.portal-topbar
+      .app-container.portal-topbar-inner
+        a.app-brand(href="/dashboard")
+          span.app-brand-mark B.
+          span.app-brand-name Barber Finder
+        div.app-topbar-links
+          span.portal-chip Owner
+          span.portal-who= user.fullName || user.full_name || "Salon owner"
+          form(action="/logout" method="POST")
+            button.app-button.app-button-small.app-button-quiet(type="submit") Log out
+
+          include partials/theme-toggle
+
+    .portal-shell
+      aside.portal-side
+        p.portal-side-title OWNER WORKSPACE
+        nav.portal-nav(aria-label="Owner navigation")
+          a(href="/dashboard") Overview
+          a(href="/salons/manage") My salon
+          a.active(href="/appointments/manage") Appointments
+          a(href="/messages") Messages
+          a(href="/") Go to Home
+        p.portal-side-foot
+          a(href="/dashboard") &larr; Back to dashboard
+
+      main.portal-main
+        .app-container
+          .portal-heading
+            div
+              p.app-eyebrow Booking management
+              h1 Manage appointments
+              p.app-muted Confirm requests, mark visits complete, and keep the diary accurate.
+            a.app-button.app-button-small.app-button-outline(href="/salons/manage") Manage salon
+
+          .stat-strip(aria-label="Appointment summary")
+            .stat
+              span All bookings
+              strong= total
+            .stat
+              span Waiting for you
+              strong= pendingCount
+            .stat
+              span Active diary
+              strong= activeCount
+
+          if updated
+            p.app-alert.app-alert-success(role="status") Appointment marked #{updated}.
+          if barberEmailNotice
+            p.app-alert(class=barberEmailNotice.success ? "app-alert-success" : "app-alert-error" role="status")= barberEmailNotice.message
+
+          +bookingReferenceSearch(referenceValue, referenceError)
+
+          form.app-search(method="GET" action="/appointments/manage")
+            label.app-label(for="manage-search") Search appointments
+            input#manage-search(
+              type="search"
+              name="q"
+              value=searchQuery
+              maxlength="120"
+              placeholder="Search customer, email, treatment, barber or reference..."
+              autocomplete="off"
+            )
+            .appointment-search-actions
+              button.app-button.app-button-primary.app-button-small(type="submit") Search
+              if searchQuery
+                a.app-button.app-button-outline.app-button-small(href="/appointments/manage") Clear search
+            p.app-help= searchQuery ? matchedCount + " matching appointments across all pages." : "Search customer, email, treatment, barber or reference across all appointments."
+          if searchQuery && !matchedCount
+            .app-empty.live-search-empty
+              strong No appointments match your search
+              p Try a different name, service or booking reference.
+
+          each group in groups
+            section.app-panel.appointment-list-section(id="appointments-" + group.key data-owner-section=group.key hidden=Boolean(searchQuery) && !group.pagination.total)
+              .app-panel-head
+                div
+                  p.app-eyebrow= group.eyebrow
+                  h2= group.title
+                  p.app-muted= group.description
+                span.app-count= group.pagination.total
+
+              if group.items.length
+                .owner-card-list
+                  each appointment in group.items
+                    details.owner-card.appointment-card-fold(data-owner-card data-live-appointment-id=appointment.id)
+                      summary.owner-card-head.appointment-card-summary
+                        div
+                          p.record-title= appointment.service_name
+                          p.record-meta= appointment.bookingTypeLabel
+                          p.record-meta= appointment.customer_name + " · " + appointment.when
+                          p.record-meta #{appointment.salon_name} · #{appointment.reference}
+                        .appointment-summary-side
+                          span.status-pill(class=appointment.statusClass)= appointment.statusLabel
+                          +appointmentFoldToggle()
+
+                      .owner-card-grid
+                        div
+                          span Customer
+                          strong= appointment.customer_name
+                        div
+                          span Email
+                          strong= appointment.customer_email
+                        div
+                          span Team member
+                          strong= appointment.barber_name || "Unassigned"
+                        div
+                          span Date and time
+                          strong= appointment.when
+                        div
+                          span Price
+                          strong= appointment.priceLabel
+                        div
+                          span Duration
+                          strong #{appointment.duration} minutes
+                        div
+                          span Reference
+                          strong= appointment.reference
+
+                      if appointment.notes
+                        p.record-note
+                          strong Note: 
+                          | #{appointment.notes}
+                      if appointment.homeVisit
+                        p.record-note
+                          strong= "Home address: "
+                          | #{appointment.service_address}
+                        p.record-meta Service #{appointment.servicePriceLabel} + travel #{appointment.travelFeeLabel} · #{appointment.roundTripMiles} miles round trip
+                        p.record-meta Depart #{appointment.departureTime} · arrive #{appointment.whenTime} · finish #{appointment.endTime} · return #{appointment.returnTime}
+                        if appointment.setupMinutes
+                          p.record-meta Setup #{appointment.setupMinutes} min · treatment starts #{appointment.treatmentStartTime}
+
+                      .owner-card-actions
+                        if appointment.status === "awaiting_payment"
+                          p.app-help Waiting for the customer's platform fee payment. Confirmation becomes available after verification.
+                          form(method="POST" action="/appointments/"+appointment.id+"/status")
+                            input(type="hidden" name="platform_token" value=platformToken)
+                            button.app-button.app-button-small.app-button-quiet(type="submit" name="status" value="cancelled") Cancel unpaid request
+                        if appointment.status === "pending"
+                          form(method="POST" action="/appointments/" + appointment.id + "/status")
+                            input(type="hidden" name="platform_token" value=platformToken)
+                            button.app-button.app-button-small.app-button-primary(type="submit" name="status" value="confirmed") Confirm booking
+                          form(method="POST" action="/appointments/" + appointment.id + "/status" onsubmit="return confirm('Cancel this booking?');")
+                            input(type="hidden" name="platform_token" value=platformToken)
+                            button.app-button.app-button-small.app-button-quiet(type="submit" name="status" value="cancelled") Decline request
+                        else if appointment.status === "confirmed"
+                          if appointment.barber_email_sent_at && appointment.barber_email_recipient === appointment.barber_email
+                            p.app-help Sent to team member: #{appointment.barber_email_recipient}
+                          else if appointment.barber_id && appointment.barber_email
+                            form(method="POST" action="/appointments/" + appointment.id + "/email-barber")
+                              input(type="hidden" name="platform_token" value=platformToken)
+                              button.app-button.app-button-small.app-button-outline(type="submit") Send to team member
+                          else if appointment.barber_id
+                            a.app-button.app-button-small.app-button-outline(href="/salons/" + appointment.salon_id + "/barbers") Add team email
+                          else
+                            p.app-help This booking has no assigned barber to email.
+                          form(method="POST" action="/appointments/" + appointment.id + "/status")
+                            input(type="hidden" name="platform_token" value=platformToken)
+                            button.app-button.app-button-small.app-button-primary(type="submit" name="status" value="completed") Mark completed
+                          if group.key !== "past"
+                            form(method="POST" action="/appointments/" + appointment.id + "/status" onsubmit="return confirm('Cancel this booking?');")
+                              input(type="hidden" name="platform_token" value=platformToken)
+                              button.app-button.app-button-small.app-button-quiet(type="submit" name="status" value="cancelled") Cancel
+                        a.app-button.app-button-small.app-button-outline(href="/appointments/" + appointment.id + "/confirmation") View details
+                +customerAppointmentPagination(group.pagination, group.title)
+              else
+                .app-empty
+                  strong Nothing in #{group.title.toLowerCase()}
+                  p Appointments will appear here when they match this stage.
+
+    footer.app-footer
+      .app-container.app-footer-inner
+        span
+          strong B.
+          |  Barber Finder
+        span © 2026 Barber Finder · Student project prototype
+    include partials/live-notifications
+

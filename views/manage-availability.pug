@@ -1,0 +1,159 @@
+//- View: manage availability. Handler locations are indexed in docs/ROUTES.md.
+- const staffTitle = typeof staff_singular === "undefined" ? "Barber" : staff_singular
+- const staffPlural = typeof staff_plural === "undefined" ? "Barbers" : staff_plural
+doctype html
+html(lang="en")
+  head
+    meta(charset="UTF-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title= title + " | Barber Finder"
+    link(rel="stylesheet" href="/css/styles.css")
+    link(rel="stylesheet" href="/css/availability.css")
+    include partials/theme-head
+
+  body.admin-body
+    aside.admin-sidebar
+      a.admin-brand(href="/dashboard")
+        span.brand-mark B.
+        span Barber Finder
+      include partials/theme-toggle
+      p.admin-nav-label WORKSPACE
+      a.admin-nav-link(href="/dashboard") Overview
+      a.admin-nav-link(href="/salons/manage") Manage My Salon
+      a.admin-nav-link.active(href="/salons/availability") Team availability
+      a.admin-nav-link(href="/appointments/manage") Manage Appointments
+      a.admin-nav-link(href="/messages") Messages
+      a.admin-nav-link(href="/") Go to Home
+      .admin-sidebar-bottom
+        span.admin-status-dot ●
+        span Approved salon owner
+        form(action="/logout" method="POST")
+          button.admin-logout(type="submit") Log out
+    main.admin-main.availability-page
+      header.admin-topbar
+        div
+          p.eyebrow TEAM ROTA
+          h1 Team availability
+          p.admin-muted Set working hours, days off and changes for specific dates.
+        a.admin-back-link(href="/dashboard") ← Dashboard
+      if error
+        .availability-notice.availability-error(role="alert")= error
+      if saved
+        .availability-notice(role="status") Availability saved. Booking times now use this rota.
+      if !salons.length
+        section.admin-panel
+          h2 No salon assigned
+          p.admin-muted A salon must be assigned to your account before you can manage team availability.
+      else
+        section.admin-panel
+          .availability-selectors
+            form(method="GET" action="/salons/availability")
+              input(type="hidden" name="booking_type" value=bookingType || "salon")
+              .admin-field
+                label(for="availability-salon") Salon
+                select#availability-salon(name="salon_id")
+                  each item in salons
+                    option(value=item.id selected=Number(item.id) === Number(salon.id))= item.name
+              button.admin-primary-button(type="submit") Select salon
+            if barbers.length
+              form(method="GET" action="/salons/availability")
+                input(type="hidden" name="salon_id" value=salon.id)
+                .admin-field
+                  label(for="availability-barber")= staffTitle
+                  select#availability-barber(name="barber_id")
+                    each item in barbers
+                      option(value=item.id selected=Number(item.id) === Number(barber.id))= item.full_name
+                .admin-field
+                  label(for="availability-booking-type") Visit type
+                  select#availability-booking-type(name="booking_type")
+                    option(value="salon" selected=bookingType !== "home") At the salon
+                    option(value="home" selected=bookingType === "home") Home visits
+                button.admin-primary-button(type="submit") Show rota
+          if !barbers.length
+            p.admin-muted Add your team before setting availability.
+            a.admin-back-link(href="/salons/" + salon.id + "/barbers") Add a team member →
+        if barber
+          - const base = "/salons/" + salon.id + "/barbers/" + barber.id + "/availability"
+          .availability-intro
+            div
+              p.eyebrow= salon.name
+              h2= barber.full_name + "'s availability"
+              if bookingType === "home"
+                p.admin-muted Home-visit shifts are independent of salon opening hours. Start means the earliest arrival at the customer's home; finish means the 20-minute setup and full treatment must be complete by that time. Travel can happen before or after these hours.
+                p.admin-muted For example, arrival at 07:00 means treatment starts at 07:20. A 90-minute service finishes at 08:50, so the home hours must extend to at least 08:50.
+              else
+                p.admin-muted All times are local salon time. Salon shifts must fit within salon opening hours.
+                p.admin-muted= openingHoursLabel
+            a.admin-back-link(href="/salons/" + salon.id + "/barbers") Manage team profiles →
+          if !hasSavedRota
+            if bookingType === "home"
+              .availability-notice No home rota has been saved. Home visits accept requests at any time, subject to existing bookings and any date changes. Save a home rota below to set working hours and days off.
+            else
+              .availability-notice Default salon hours are in use. Save the weekly rota below to set this team member's availability.
+          .availability-grid
+            section.admin-panel
+              .admin-panel-heading
+                div
+                  p.eyebrow REPEATS EACH WEEK
+                  h2 Weekly rota
+              p.admin-muted Choose a shift or mark the day off. Date changes take priority over this weekly rota.
+              form.admin-form(method="POST" action=base + "/weekly")
+                input(type="hidden" name="availability_token" value=availabilityToken)
+                input(type="hidden" name="booking_type" value=bookingType || "salon")
+                each row in week
+                  fieldset.availability-day(data-shift-row)
+                    legend= row.name
+                    .admin-field
+                      label(for="working-" + row.day) Availability
+                      select(id="working-" + row.day name="days[" + row.day + "][is_working]" data-working)
+                        option(value="1" selected=row.is_working === 1) Working
+                        option(value="0" selected=row.is_working === 0) Day off
+                    .admin-field
+                      label(for="start-" + row.day)= bookingType === "home" ? "Earliest arrival" : "Start"
+                      input(id="start-" + row.day type="time" name="days[" + row.day + "][start_time]" value=row.start_time min=bookingType === "home" ? undefined : row.salonHours.open max=bookingType === "home" ? undefined : row.salonHours.close step="60" data-shift-time)
+                    .admin-field
+                      label(for="end-" + row.day)= bookingType === "home" ? "Treatment finish by" : "Finish"
+                      input(id="end-" + row.day type="time" name="days[" + row.day + "][end_time]" value=row.end_time min=bookingType === "home" ? undefined : row.salonHours.open max=bookingType === "home" ? undefined : row.salonHours.close step="60" data-shift-time)
+                button.admin-primary-button(type="submit") Save weekly rota
+            section.admin-panel
+              .admin-panel-heading
+                div
+                  p.eyebrow HOLIDAYS AND SHIFT CHANGES
+                  h2 Change a specific date
+              p.admin-muted Mark a holiday or set different hours for one date. Saving the same date replaces its previous change.
+              form.admin-form(method="POST" action=base + "/dates" data-shift-row)
+                input(type="hidden" name="availability_token" value=availabilityToken)
+                input(type="hidden" name="booking_type" value=bookingType || "salon")
+                .admin-field
+                  label(for="override-date") Date
+                  input#override-date(type="date" name="date" min=todayValue value=dateForm.date || "" required)
+                .admin-field
+                  label(for="override-working") Availability
+                  select#override-working(name="is_working" data-working)
+                    option(value="0" selected=dateForm.is_working !== "1") Day off
+                    option(value="1" selected=dateForm.is_working === "1") Working different hours
+                .availability-date-times
+                  .admin-field
+                    label(for="override-start")= bookingType === "home" ? "Earliest arrival" : "Start"
+                    input#override-start(type="time" name="start_time" value=dateForm.start_time || "09:00" step="60" data-shift-time)
+                  .admin-field
+                    label(for="override-end")= bookingType === "home" ? "Treatment finish by" : "Finish"
+                    input#override-end(type="time" name="end_time" value=dateForm.end_time || "17:00" step="60" data-shift-time)
+                button.admin-primary-button(type="submit") Save date change
+              h3.availability-upcoming Upcoming date changes
+              if overrides.length
+                ul.availability-overrides
+                  each row in overrides
+                    li
+                      div
+                        strong= row.date_value
+                        p.admin-muted= Number(row.is_working) ? row.start_time.slice(0, 5) + " to " + row.end_time.slice(0, 5) : "Day off"
+                      form(method="POST" action=base + "/dates/delete")
+                        input(type="hidden" name="availability_token" value=availabilityToken)
+                        input(type="hidden" name="booking_type" value=bookingType || "salon")
+                        input(type="hidden" name="date" value=row.date_value)
+                        button.availability-remove(type="submit" aria-label="Remove change for " + row.date_value) Use weekly rota
+              else
+                p.admin-muted No upcoming date changes.
+          p.admin-muted.availability-footnote Changes that conflict with pending or confirmed appointments cannot be saved. Review those bookings in Manage Appointments first. Arrival, setup and treatment must fit within home hours. Travel time is reserved separately to prevent overlapping bookings.
+    script(src="/js/availability.js" defer)

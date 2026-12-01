@@ -1,0 +1,276 @@
+//- View: manage services. Handler locations are indexed in docs/ROUTES.md.
+
+doctype html
+html(lang="en")
+  head
+    meta(charset="UTF-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1.0")
+    title= title
+    link(rel="stylesheet" href="/css/styles.css")
+
+    include partials/theme-head
+
+  body
+    main.management-page.services-page
+      header.management-header
+        div
+          p.eyebrow SALON ADMINISTRATION
+          h1 Services offered
+          p Add any service your salon offers, with its name, price, duration and an optional photo.
+          p= salon.name
+        div
+          a.button-link(href="/salons/" + salon.id + "/barbers") Assign services to barbers
+          a.button-link(href="/dashboard") Back to dashboard
+
+        include partials/theme-toggle
+
+      //- Add a service
+      details#add-service.add-service-panel(open)
+        summary.add-service-summary
+          div
+            p.eyebrow ADD TO YOUR MENU
+            h2 Add a service you offer
+          span.add-service-icon +
+
+        div.add-service-content
+          form(
+            action="/salons/" + salon.id + "/services"
+            method="POST"
+            enctype="multipart/form-data"
+          )
+            div.service-form-grid
+              div
+                label(for="new-name") Service name
+                input#new-name(
+                  type="text"
+                  name="name"
+                  maxlength="120"
+                  placeholder="e.g. Skin Fade"
+                  required
+                )
+              div
+                label(for="new-price") Price (£)
+                input#new-price(
+                  type="number"
+                  name="price"
+                  min="0"
+                  max="999999.99"
+                  step="0.01"
+                  placeholder="22.00"
+                  required
+                )
+
+            label(for="new-description") Description
+            textarea#new-description(
+              name="description"
+              rows="3"
+              maxlength="2000"
+              placeholder="Describe what's included"
+            )
+
+            div.service-form-grid
+              div
+                label(for="new-duration") Duration (minutes)
+                input#new-duration(
+                  type="number"
+                  name="duration_minutes"
+                  min="1"
+                  max="65535"
+                  step="1"
+                  placeholder="40"
+                  required
+                )
+              div
+                label(for="new-service-image") Service photo
+                input#new-service-image(
+                  type="file"
+                  name="service_image"
+                  accept="image/jpeg,image/png,image/webp"
+                )
+                p.form-help JPG, PNG or WebP. Maximum 5 MB.
+
+            button(type="submit") Add service
+
+      //- Existing services
+      section.services-list-section
+        div.services-list-heading
+          div
+            p.eyebrow YOUR MENU
+            h2 Your service menu
+          span.service-count#service-count= services.length
+
+        //- Search existing services
+        div.service-search
+          span.service-search-icon(aria-hidden="true") ⌕
+          input#service-search(
+            type="search"
+            placeholder="Search by service name or description..."
+            aria-label="Search existing services"
+            autocomplete="off"
+          )
+          button#clear-service-search(
+            type="button"
+            aria-label="Clear search"
+            hidden
+          ) Clear
+
+        if services.length
+          div.service-list
+            each service in services
+              details.service-item(
+                data-service-name=service.name
+                data-service-description=service.description || ""
+              )
+                summary.service-item-summary
+                  if service.image_url
+                    img.service-thumbnail(
+                      src=service.image_url
+                      alt=service.name
+                      loading="lazy"
+                    )
+                  else
+                    div.service-thumbnail.service-thumbnail-placeholder
+                      span(aria-hidden="true") ✂
+
+                  div.service-summary-info
+                    h3= service.name
+                    p #{service.duration_minutes} minutes
+
+                  div.service-summary-price
+                    strong £#{Number(service.price).toFixed(2)}
+                    span Edit
+
+                  span.service-chevron(aria-hidden="true") ⌄
+
+                div.service-edit-panel
+                  div.edit-section-heading
+                    div
+                      p.eyebrow EDIT SERVICE
+                      h3= service.name
+                    span.service-id ID #{service.id}
+
+                  form(
+                    action="/salons/" + salon.id + "/services/" + service.id + "/edit"
+                    method="POST"
+                    enctype="multipart/form-data"
+                  )
+                    label(for="name-" + service.id) Service name
+                    input(
+                      id="name-" + service.id
+                      type="text"
+                      name="name"
+                      value=service.name
+                      maxlength="120"
+                      required
+                    )
+
+                    label(for="description-" + service.id) Description
+                    textarea(
+                      id="description-" + service.id
+                      name="description"
+                      rows="3"
+                      maxlength="2000"
+                    )= service.description || ""
+
+                    div.service-form-grid
+                      div
+                        label(for="price-" + service.id) Price (£)
+                        input(
+                          id="price-" + service.id
+                          type="number"
+                          name="price"
+                          value=Number(service.price).toFixed(2)
+                          min="0"
+                          max="999999.99"
+                          step="0.01"
+                          required
+                        )
+                      div
+                        label(for="duration-" + service.id) Duration (minutes)
+                        input(
+                          id="duration-" + service.id
+                          type="number"
+                          name="duration_minutes"
+                          value=service.duration_minutes
+                          min="1"
+                          max="65535"
+                          step="1"
+                          required
+                        )
+
+                    div.photo-edit-section
+                      label(for="photo-" + service.id) Service photo
+
+                      if service.image_url
+                        img.current-service-photo(
+                          src=service.image_url
+                          alt="Current photo for " + service.name
+                          loading="lazy"
+                        )
+                      else
+                        p.form-help No photo uploaded yet.
+
+                      input(
+                        id="photo-" + service.id
+                        type="file"
+                        name="service_image"
+                        accept="image/jpeg,image/png,image/webp"
+                      )
+                      p.form-help Upload a JPG, PNG or WebP image up to 5 MB. Leave empty to keep the current photo.
+
+                    div.service-edit-actions
+                      button(type="submit") Save changes
+
+                  form(
+                    action="/salons/" + salon.id + "/services/" + service.id + "/delete"
+                    method="POST"
+                    onsubmit="return confirm('Delete this service? This cannot be undone.');"
+                  )
+                    button.service-delete-button(type="submit") Delete service
+        else
+          div.empty-state
+            h3 Your menu is empty
+            p Add your first service to start building your salon menu.
+
+        //- No search results
+        p#service-search-empty.service-search-empty(hidden) No services match your search.
+
+      a.back-home(href="/salons/manage") ← Back to salon management
+
+    script.
+      (() => {
+        const search = document.getElementById("service-search");
+        const clear = document.getElementById("clear-service-search");
+        const count = document.getElementById("service-count");
+        const empty = document.getElementById("service-search-empty");
+        const items = Array.from(document.querySelectorAll(".service-item"));
+
+        if (!search || !clear || !count || !empty) return;
+
+        function filterServices() {
+          const query = search.value.trim().toLowerCase();
+          let visible = 0;
+
+          items.forEach((item) => {
+            const name = (item.dataset.serviceName || "").toLowerCase();
+            const description = (item.dataset.serviceDescription || "").toLowerCase();
+            const matches = name.includes(query) || description.includes(query);
+
+            item.hidden = !matches;
+
+            if (matches) visible++;
+          });
+
+          count.textContent = visible;
+          clear.hidden = !query;
+          empty.hidden = visible !== 0 || items.length === 0;
+        }
+
+        search.addEventListener("input", filterServices);
+
+        clear.addEventListener("click", () => {
+          search.value = "";
+          filterServices();
+          search.focus();
+        });
+      })();

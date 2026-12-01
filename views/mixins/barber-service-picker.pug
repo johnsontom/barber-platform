@@ -1,0 +1,22 @@
+mixin barberServicePicker(services, selected, key, salonId)
+  fieldset.barber-service-picker(data-service-picker)
+    legend Services offered
+    p.admin-muted Select the services this team member offers from your salon menu.
+    a.admin-back-link(href="/salons/" + salonId + "/services") Add or manage salon services
+    if services.length
+      .admin-field.barber-service-search(hidden data-service-search-field)
+        label(for="service-search-" + key) Search services
+        input(id="service-search-" + key type="search" placeholder="Search by service name..." autocomplete="off" data-service-search)
+      .barber-service-tools(hidden data-service-tools)
+        button.barber-service-action(type="button" data-services-select) Select shown
+        button.barber-service-action(type="button" data-services-clear) Clear shown
+      p.admin-muted(data-service-selection-count role="status" aria-live="polite") #{selected.length} of #{services.length} services selected
+      .barber-service-options
+        each service in services
+          label.barber-service-option(data-service-option data-service-name=service.name)
+            input(type="checkbox" name="service_ids" value=service.id checked=selected.includes(Number(service.id)))
+            span= service.name
+      p.admin-muted(hidden data-service-no-match role="status") No services match your search. Your selected services are kept.
+    else
+      p.admin-muted Add services to your salon menu first, then select them here.
+    p.admin-muted A team member with no selected services will not appear in customer booking choices.

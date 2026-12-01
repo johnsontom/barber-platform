@@ -1,0 +1,29 @@
+//- View: admin chatguard. Handler locations are indexed in docs/ROUTES.md.
+extends platform-layout
+block content
+  h1 Barber Finder ChatGuard
+  p Review flagged messages, account history and appeals. Restrictions require an administrator's decision.
+  section.platform-panel
+    .platform-table-wrap
+      table.platform-table
+        thead
+          tr
+            each label in ["Incident","Conversation","User","Category","Level / status","Repeated violations"]
+              th(scope="col")= label
+        tbody
+          each incident in incidents
+            tr
+              td
+                a(href="/admin/chatguard/"+incident.id) ##{incident.id}
+                p= new Date(incident.created_at).toLocaleString("en-GB")
+                if incident.appeal_text
+                  strong Review requested
+              td #{incident.customer_name} / #{incident.owner_name} · #{incident.salon_name}
+              td #{incident.full_name} · #{incident.role}
+              td= (typeof incident.categories === "string" ? JSON.parse(incident.categories) : incident.categories).join(", ")
+              td #{incident.level} / #{incident.review_status}
+              td= incident.violation_count
+    if page > 1
+      a.app-button.app-button-outline(href="?page="+(page-1)) Previous page
+    if incidents.length === 50
+      a.app-button.app-button-outline(href="?page="+(page+1)) Next page

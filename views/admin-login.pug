@@ -1,0 +1,48 @@
+//- View: admin login. Handler locations are indexed in docs/ROUTES.md.
+doctype html
+html(lang="en")
+  head
+    meta(charset="UTF-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1.0")
+    meta(name="robots" content="noindex, nofollow, noarchive")
+    title Administrator Login | Barber Finder
+    link(rel="stylesheet" href="/css/styles.css")
+    include partials/theme-head
+
+  body.auth-body
+    main.auth-layout
+      section.auth-visual
+        a.auth-brand(href="/")
+          span.brand-mark B.
+          span Barber Finder
+        .auth-visual-content
+          p.eyebrow PLATFORM ADMINISTRATION
+          h1 Keep the platform
+            br
+            span running smoothly.
+          p Manage salons, review owner applications and monitor platform activity.
+        .auth-visual-footer
+          span ADMINISTRATOR ACCESS
+          span BARBER FINDER
+
+      section.auth-form-side
+        .auth-form-wrap
+          a.auth-mobile-brand(href="/") Barber Finder
+          p.eyebrow PLATFORM ADMINISTRATION
+          h2 Administrator login
+          include partials/theme-toggle
+          p.auth-subtitle Sign in with your administrator account.
+
+          if error
+            .auth-error(role="alert")= error
+
+          form.auth-form(action="/admin/login" method="POST")
+            .form-field
+              label(for="email") Administrator email
+              input#email(type="email" name="email" maxlength="190" placeholder="Enter your email" required autocomplete="username" autofocus)
+            .form-field
+              label(for="password") Password
+              input#password(type="password" name="password" placeholder="Enter your password" required autocomplete="current-password")
+            button.auth-submit(type="submit") Sign in to administration
+
+          a.auth-back(href="/") Back to homepage

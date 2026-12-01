@@ -1,0 +1,106 @@
+//- View: manage home service. Handler locations are indexed in docs/ROUTES.md.
+doctype html
+html(lang="en")
+  head
+    meta(charset="UTF-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title= title + " | Barber Finder"
+    link(rel="stylesheet" href="/css/styles.css")
+    link(rel="stylesheet" href="/css/availability.css")
+    link(rel="stylesheet" href="/css/home-service-settings.css")
+    include partials/theme-head
+
+  body.admin-body
+    aside.admin-sidebar
+      a.admin-brand(href="/dashboard")
+        span.brand-mark B.
+        span Barber Finder
+      include partials/theme-toggle
+      p.admin-nav-label WORKSPACE
+      a.admin-nav-link(href="/dashboard") Overview
+      a.admin-nav-link(href="/salons/manage") Manage My Salon
+      a.admin-nav-link.active(href="/salons/home-service") Home Visit Area
+      a.admin-nav-link(href="/salons/availability") Barber Availability
+      a.admin-nav-link(href="/appointments/manage") Manage Appointments
+      a.admin-nav-link(href="/messages") Messages
+      .admin-sidebar-bottom
+        span.admin-status-dot ●
+        span Approved salon owner
+        form(action="/logout" method="POST")
+          button.admin-logout(type="submit") Log out
+
+    main.admin-main.availability-page.home-settings-page
+      header.admin-topbar
+        div
+          p.eyebrow HOME APPOINTMENTS
+          h1 Home Visit Area
+          p.admin-muted Choose how far your team travels and what customers pay for the journey.
+        a.admin-back-link(href="/salons/manage") ← My Salon
+      if error
+        .availability-notice.availability-error(role="alert")= error
+      if saved
+        .availability-notice(role="status") Settings saved. New quotes use this area and these fees. Existing bookings keep their agreed price.
+      if !salons.length
+        section.admin-panel
+          h2 No salon assigned
+          p.admin-muted A salon must be assigned to your account before you can set its home-visit area.
+      else
+        if salons.length > 1
+          section.admin-panel
+            form.home-salon-selector(method="GET" action="/salons/home-service")
+              .admin-field
+                label(for="home-settings-salon") Salon
+                select#home-settings-salon(name="salon_id")
+                  each item in salons
+                    option(value=item.id selected=Number(item.id) === Number(salon.id))= item.name
+              button.admin-primary-button(type="submit") Select salon
+        .availability-intro
+          div
+            p.eyebrow= salon.name
+            h2 Your home-visit settings
+            p.admin-muted Departures use #{salon.address}, #{salon.city}.
+          a.admin-back-link(href="/salons/" + salon.id + "/edit") Update salon address →
+        if !globalEnabled
+          .availability-notice Home visits are paused across the platform. You can save your preferences now; bookings become available when the platform resumes home visits.
+        else if salon.status && salon.status !== "active"
+          .availability-notice Your salon listing must be active before customers can request home visits.
+        section.admin-panel
+          form#home-settings-form.admin-form(method="POST" action="/salons/" + salon.id + "/home-service")
+            input(type="hidden" name="home_settings_token" value=homeSettingsToken)
+            .admin-panel-heading
+              div
+                p.eyebrow TRAVEL COVERAGE
+                h2 Set your area
+            .home-settings-fields
+              .admin-field
+                label(for="home-enabled") Home visits
+                select#home-enabled(name="home_enabled" required)
+                  option(value="1" selected=settings.home_enabled === "1") Accept home visits
+                  option(value="0" selected=settings.home_enabled === "0") Pause home visits
+              .admin-field
+                label(for="home-coverage") Maximum round-trip road distance (miles)
+                input#home-coverage(type="number" name="max_round_trip_miles" value=settings.max_round_trip_miles min="0.01" max="100" step="0.01" required aria-describedby="home-coverage-help")
+            p#home-coverage-help.admin-muted Count the road journey from your salon to the customer and back. For example, a 20-mile limit allows roughly 10 miles each way, depending on the roads. This is a travel-distance limit, rather than a circle on a map.
+
+            .admin-panel-heading
+              div
+                p.eyebrow JOURNEY PRICING
+                h2 Travel-fee bands
+            p#home-band-help.admin-muted Each band charges one fee for the complete outward and return journey, added to the treatment price. Distances must increase. The last band must cover at least your maximum distance.
+            #home-travel-bands
+              each band, index in settings.bands
+                fieldset.home-band-row(data-band-row)
+                  legend Travel band #{index + 1}
+                  .admin-field
+                    label(for="home-band-distance-" + index) Round-trip miles up to
+                    input(id="home-band-distance-" + index type="number" name="bands[" + index + "][upToMiles]" value=band.upToMiles min="0.01" max="100" step="0.01" required data-band-limit aria-describedby="home-band-help")
+                  .admin-field
+                    label(for="home-band-fee-" + index) Travel fee (£)
+                    input(id="home-band-fee-" + index type="number" name="bands[" + index + "][fee]" value=band.fee min="0" max="10000" step="0.01" required data-band-fee)
+                  button.availability-remove(type="button" data-remove-band hidden) Remove band
+            .home-settings-actions
+              button#add-home-band.availability-remove(type="button" hidden) Add travel band
+              button.admin-primary-button(type="submit") Save home-visit settings
+            p.admin-muted All visits still need to fit your barber's shift and salon opening hours, including the journey and travel buffers.
+
+    script(src="/js/home-service-settings.js" defer)
