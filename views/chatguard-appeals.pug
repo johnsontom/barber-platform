@@ -1,0 +1,29 @@
+//- View: chatguard appeals. Handler locations are indexed in docs/ROUTES.md.
+extends platform-layout
+block content
+  h1 Moderation decisions and review requests
+  each notice in notices
+    section.platform-panel
+      p= notice.body
+      if notice.appointment_id
+        a(href="/appointments/"+notice.appointment_id+"/confirmation") View appointment
+  each restriction in restrictions
+    section.platform-panel
+      h2 Temporary #{restriction.scope} restriction
+      p Until #{new Date(restriction.expires_at).toLocaleString("en-GB")}
+      p= restriction.reason
+      p You can ask an administrator to review the relevant incident below.
+  if !incidents.length
+    p You have no recorded ChatGuard incidents.
+  each incident in incidents
+    section.platform-panel
+      h2 Incident ##{incident.id} · #{incident.level}
+      p #{new Date(incident.created_at).toLocaleString("en-GB")} · #{incident.review_status}
+      p= (typeof incident.categories === "string" ? JSON.parse(incident.categories) : incident.categories).join(", ")
+      if incident.appeal_text
+        p Review requested: #{incident.appeal_text}
+      form(method="POST" action="/chatguard/appeals/"+incident.id)
+        input(type="hidden" name="platform_token" value=platformToken)
+        label Explain why the decision should be reviewed
+          textarea(name="appeal" rows="3" minlength="5" maxlength="1000" required)= incident.appeal_text || ""
+        button.app-button.app-button-outline(type="submit") Request administrator review

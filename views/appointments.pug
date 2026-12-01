@@ -1,0 +1,115 @@
+//- View: appointments. Handler locations are indexed in docs/ROUTES.md.
+include mixins/appointment-directions
+include mixins/customer-appointment-pagination
+include mixins/customer-appointment-card
+
+doctype html
+html(lang="en")
+  head
+    meta(charset="UTF-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title= title || "My appointments | Barber Finder"
+    link(rel="stylesheet" href="/css/styles.css")
+    link(rel="stylesheet" href="/css/booking.css")
+    link(rel="stylesheet" href="/css/directions.css")
+    link(rel="stylesheet" href="/css/customer-appointment-pagination.css")
+    link(rel="stylesheet" href="/css/appointment-lists.css")
+    include partials/theme-head
+
+  body.appointment-page.booking-page
+    header.app-topbar
+      .app-container.app-topbar-inner
+        a.app-brand(href="/")
+          span.app-brand-mark B.
+          span.app-brand-name Barber Finder
+        nav.app-topbar-links(aria-label="Account navigation")
+          a(href="/#discover") Discover a salon
+          a(href="/dashboard") Dashboard
+          a(href="/messages") Messages
+          a.app-button.app-button-small.app-button-primary(href="/booking") Book a visit
+          include partials/theme-toggle
+
+    main
+      section.app-hero
+        .app-container
+          p.app-eyebrow Your bookings
+          h1.app-title My appointments
+          p.app-lede Your appointments and history. Open an appointment to see its full details.
+
+      section.app-section.app-section-tight
+        .app-container
+          if notice === "created"
+            p.app-alert.app-alert-success(role="status") Your booking request has been created and is waiting for the salon to confirm.
+          if notice === "cancelled"
+            p.app-alert.app-alert-success(role="status") Your appointment has been cancelled.
+          if error === "cancel"
+            p.app-alert.app-alert-error(role="alert") That appointment could not be cancelled. It may have already started or changed.
+
+          .stat-strip(aria-label="Appointment summary")
+            .stat
+              span Upcoming
+              strong= counts.upcoming
+            .stat
+              span Completed
+              strong= counts.completed
+            .stat
+              span Cancelled
+              strong= counts.cancelled
+
+          nav.app-tabs(aria-label="Jump to appointment section")
+            a.app-tab.app-tab-active(href="#upcoming") Upcoming · #{pagination.upcoming.total}
+            a.app-tab(href="#history") History · #{pagination.past.total}
+            a.app-tab(href="#cancelled") Cancelled · #{pagination.cancelled.total}
+
+          form.appointment-search(method="GET" action="/appointments")
+            label(for="appointment-search-input") Search your appointments
+            .appointment-search-control
+              span.appointment-search-icon(aria-hidden="true") ⌕
+              input#appointment-search-input(type="search" name="q" value=searchQuery maxlength="120" placeholder="Search salon, service, barber, status or reference..." autocomplete="off")
+            .appointment-search-actions
+              button.app-button.app-button-primary.app-button-small(type="submit") Search
+              if searchQuery
+                a.app-button.app-button-outline.app-button-small(href="/appointments") Clear search
+            p.app-help(role="status")= searchQuery ? matchedCount + " matching appointments across all pages." : "Search your full appointment history."
+          if searchQuery && !matchedCount
+            .app-empty.live-search-empty
+              strong No appointments match your search
+              p Try another salon, service, barber or booking reference.
+
+          - const groups = [{key: "upcoming", id: "upcoming", title: "Upcoming appointments", eyebrow: "Next up", items: upcoming}, {key: "past", id: "history", title: "Past appointments", eyebrow: "Your history", items: past}, {key: "cancelled", id: "cancelled", title: "Cancelled appointments", eyebrow: "For reference", items: cancelled}]
+          each group in groups
+            section.app-panel.appointment-list-section(id=group.id hidden=Boolean(searchQuery) && !pagination[group.key].total)
+              .app-panel-head
+                div
+                  p.app-eyebrow= group.eyebrow
+                  h2= group.title
+                if group.key === "upcoming"
+                  a.app-button.app-button-small.app-button-outline(href="/booking") New booking
+                else
+                  span.app-count= pagination[group.key].total
+
+              if group.items.length
+                ul.appointment-card-list
+                  each appointment in group.items
+                    +customerAppointmentCard(appointment, platformToken)
+                +customerAppointmentPagination(pagination[group.key], group.title)
+              else
+                .app-empty
+                  if group.key === "upcoming"
+                    strong Nothing coming up
+                    p Find a salon and reserve your next visit when you are ready.
+                    a.app-button.app-button-primary.app-button-small(href="/#discover") Discover a salon
+                  else if group.key === "past"
+                    strong No past visits yet
+                    p Your completed and previous appointments will appear here.
+                  else
+                    strong No cancellations
+                    p Any appointments you cancel will stay here for reference.
+
+    footer.app-footer
+      .app-container.app-footer-inner
+        span
+          strong B.
+          |  Barber Finder
+        span © 2026 Barber Finder · 
+    include partials/live-notifications

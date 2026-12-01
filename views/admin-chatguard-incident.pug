@@ -1,0 +1,36 @@
+//- View: admin chatguard incident. Handler locations are indexed in docs/ROUTES.md.
+extends platform-layout
+block content
+  h1 Incident ##{incident.id}
+  section.platform-panel
+    h2 #{incident.full_name} · #{incident.role}
+    p #{incident.level} / #{incident.review_status} · #{new Date(incident.created_at).toLocaleString("en-GB")}
+    p= (typeof incident.categories === "string" ? JSON.parse(incident.categories) : incident.categories).join(", ")
+    blockquote.platform-evidence= incident.message_body || "Message evidence has expired under the retention policy."
+    if incident.appeal_text
+      h3 User's challenge
+      p.platform-evidence= incident.appeal_text
+    each restriction in restrictions
+      p #{restriction.scope} restricted until #{new Date(restriction.expires_at).toLocaleString("en-GB")}: #{restriction.reason}
+    form(method="POST" action="/admin/chatguard/"+incident.id+"/action")
+      input(type="hidden" name="platform_token" value=platformToken)
+      label Action
+        select(name="action" required)
+          each item in [{key:"review",label:"Mark reviewed"},{key:"dismiss",label:"Dismiss false positive"},{key:"warn",label:"Issue warning"},{key:"restrict",label:"Temporarily restrict messaging"},{key:"restore",label:"Restore messaging"},{key:"suspend",label:"Temporarily suspend account"},{key:"restore_account",label:"Restore account access"}]
+            option(value=item.key)= item.label
+      label Restriction duration (hours)
+        input(type="number" name="hours" min="1" max="720" value="24")
+      label Reason / warning
+        textarea(name="reason" rows="3" minlength="5" maxlength="1000" required)
+      button.app-button.app-button-primary(type="submit") Record action
+  section.platform-panel
+    h2 Conversation context
+    p Only authorized administrators can view this evidence. Access is recorded.
+    each message in messages
+      article
+        strong #{message.full_name} · #{new Date(message.created_at).toLocaleString("en-GB")}
+        p.platform-evidence= message.body
+  section.platform-panel
+    h2 Administrator action history
+    each action in actions
+      p #{action.admin_name} · #{action.action} · #{new Date(action.created_at).toLocaleString("en-GB")} · #{action.reason || ""}

@@ -1,0 +1,168 @@
+//- View: salon analytics. Handler locations are indexed in docs/ROUTES.md.
+doctype html
+html(lang="en")
+  head
+    meta(charset="UTF-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title= title
+    link(rel="stylesheet" href="/css/styles.css")
+    include partials/theme-head
+
+  body.admin-body
+    aside.admin-sidebar
+      a.admin-brand(href="/dashboard")
+        span.brand-mark B.
+        span Barber Finder
+      include partials/theme-toggle
+      p.admin-nav-label WORKSPACE
+      a.admin-nav-link(href="/dashboard") Overview
+      a.admin-nav-link(href="/salons/manage") Manage My Salon
+      a.admin-nav-link.active(href="/salons/analytics") Salon Analytics
+      a.admin-nav-link(href="/appointments/manage") Manage Appointments
+      a.admin-nav-link(href="/") Go to Home
+      div.admin-sidebar-bottom
+        span.admin-status-dot ●
+        span Salon owner
+        form(action="/logout" method="POST")
+          button.admin-logout(type="submit") Log out
+    main.admin-main.analytics-main
+      header.admin-topbar
+        div
+          p.eyebrow BUSINESS INSIGHTS
+          h1 Salon Analytics
+          p.admin-muted Track bookings, completed-booking value and customer feedback.
+        a.admin-back-link(href="/salons/manage") ← Manage salons
+
+      section.analytics-filter-panel
+        
+      section.analytics-filter-panel
+        form.analytics-filter-form(action="/salons/analytics" method="GET")
+          label(for="salon_id") Choose salon
+          select#salon_id(name="salon_id")
+            option(value="all" selected=(!selectedSalonId)) All my salons
+            each salon in salons
+              option(value=salon.id selected=(Number(selectedSalonId) === Number(salon.id)))= salon.name
+
+          label(for="period") Reporting period
+          select#period(name="period")
+            option(value="week" selected=(period === "week")) This week
+            option(value="month" selected=(period === "month")) This month
+            option(value="year" selected=(period === "year")) This year
+            option(value="custom" selected=(period === "custom")) Custom dates
+
+          label(for="start_date") Start date
+          input#start_date(
+            type="date"
+            name="start_date"
+            value=startDate || ""
+          )
+
+          label(for="end_date") End date
+          input#end_date(
+            type="date"
+            name="end_date"
+            value=endDate || ""
+          )
+
+          button(type="submit") Apply filters
+
+        p.admin-muted Only salons assigned to your owner account are included.
+
+
+      if !salons.length
+        section.admin-empty-state
+          div.admin-empty-icon B.
+          h2 No salon assigned yet
+          p Ask the administrator to assign a salon to your approved owner account. Analytics will appear here once bookings are recorded.
+      else
+        section.analytics-stat-grid
+          article.analytics-stat-card
+            span.admin-stat-label COMPLETED BOOKING VALUE
+            strong.analytics-stat-value £#{Number(summary.completedRevenue).toFixed(2)}
+            span.analytics-stat-caption Estimated value of completed bookings
+          article.analytics-stat-card
+            span.admin-stat-label TOTAL BOOKINGS
+            strong.analytics-stat-value= summary.totalBookings
+            span.analytics-stat-caption All statuses included
+          article.analytics-stat-card
+            span.admin-stat-label COMPLETED
+            strong.analytics-stat-value= summary.completedBookings
+            span.analytics-stat-caption Bookings marked completed
+          article.analytics-stat-card
+            span.admin-stat-label PENDING
+            strong.analytics-stat-value= summary.pendingBookings
+            span.analytics-stat-caption Awaiting a decision
+          article.analytics-stat-card
+            span.admin-stat-label AVERAGE BOOKING VALUE
+            strong.analytics-stat-value £#{Number(summary.averageBookingValue).toFixed(2)}
+            span.analytics-stat-caption Completed value divided by completed bookings
+          article.analytics-stat-card
+            span.admin-stat-label CUSTOMER RATING
+            strong.analytics-stat-value= summary.averageRating === null ? "—" : Number(summary.averageRating).toFixed(1) + "/5"
+            span.analytics-stat-caption= summary.reviewCount + " salon review(s)"
+
+        section.analytics-content-grid
+          article.admin-panel.analytics-panel
+            div.admin-panel-heading
+              div
+                p.eyebrow= period === "week" ? "THIS WEEK" : period === "year" ? "THIS YEAR" : period === "custom" ? "CUSTOM DATE RANGE" : "THIS MONTH"
+                h2 Booking and value trend
+            if monthlyRevenue.length
+              div.analytics-month-list
+                each month in monthlyRevenue
+                  div.analytics-month-row
+                    div.analytics-month-topline
+                      strong= month.monthLabel
+                      span= month.bookings + " booking(s)"
+                    div.analytics-bar-track
+                      div.analytics-bar(style="width:" + (month.revenue / maxMonthlyRevenue * 100) + "%")
+                    p.analytics-month-revenue £#{Number(month.revenue).toFixed(2)} completed value
+            else
+              p.admin-muted No appointment data has been recorded for this period yet.
+          article.admin-panel.analytics-panel
+            div.admin-panel-heading
+              div
+                p.eyebrow SERVICE PERFORMANCE
+                h2 Most-booked services
+            if popularServices.length
+              div.analytics-service-list
+                each service in popularServices
+                  div.analytics-service-row
+                    div
+                      strong= service.name
+                      p.admin-muted= service.bookings + " booking(s)"
+                    strong £#{Number(service.revenue).toFixed(2)}
+            else
+              p.admin-muted Services will appear here when customers book them.
+
+        section.admin-panel.analytics-panel
+          div.admin-panel-heading
+            div
+              p.eyebrow LATEST ACTIVITY
+              h2 Recent appointments
+            a.admin-back-link(href="/appointments/manage") Manage appointments →
+          if recentAppointments.length
+            div.analytics-table-wrap
+              table.analytics-table
+                thead
+                  tr
+                    th Customer
+                    th Salon
+                    th Service
+                    th Date
+                    th Status
+                    th Service price
+                tbody
+                  each appointment in recentAppointments
+                    tr
+                      td= appointment.customer_name
+                      td= appointment.salon_name
+                      td= appointment.service_name
+                      td= new Date(appointment.appointment_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })
+                      td
+                        span.analytics-status(class="status-" + appointment.status)= appointment.status
+                      td £#{Number(appointment.service_price).toFixed(2)}
+          else
+            p.admin-muted No appointments have been recorded yet.
+
+        p.analytics-disclaimer Note: revenue figures are estimates based on the current service price for appointments marked completed. They are not verified payment totals, and changing a service price may affect historical estimates. Payment records and a price snapshot can be added in a later database update.

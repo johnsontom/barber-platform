@@ -1,0 +1,596 @@
+//- View: dashboard. Handler locations are indexed in docs/ROUTES.md.
+
+include mixins/appointment-directions
+include mixins/booking-reference-search
+include mixins/customer-appointment-pagination
+include mixins/salon-qr-card
+
+doctype html
+html(lang="en")
+  head
+    meta(charset="UTF-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title= title || "Dashboard | Barber Finder"
+    link(rel="stylesheet" href="/css/styles.css")
+    if user.role === "customer"
+      link(rel="stylesheet" href="/css/directions.css")
+      link(rel="stylesheet" href="/css/customer-appointment-pagination.css")
+    if user.role === "barber" && user.approvalStatus === "approved"
+      link(rel="stylesheet" href="/css/booking-reference-search.css")
+      link(rel="stylesheet" href="/css/salon-qr.css")
+    if user.role === "admin"
+      link(rel="stylesheet" href="/css/admin-data.css")
+
+    include partials/theme-head
+
+  body.admin-body
+    aside.admin-sidebar
+      a.admin-brand(href="/dashboard")
+        span.brand-mark B.
+        span Barber Finder
+
+      include partials/theme-toggle
+      p.admin-nav-label WORKSPACE
+      a.admin-nav-link.active(href="/dashboard") Overview
+
+      if user.role === "admin"
+        a.admin-nav-link(href="/admin/categories") Business categories
+        a.admin-nav-link(href="/admin/salons") Salon Management
+        a.admin-nav-link(href="/admin/applications") Owner Applications
+        a.admin-nav-link(href="/admin/analytics") Platform Analytics
+        a.admin-nav-link(href="/admin/payments") Booking Fees & Refunds
+        a.admin-nav-link(href="/admin/chatguard") ChatGuard Moderation
+
+      if user.role === "barber" && user.approvalStatus === "approved"
+        a.admin-nav-link(href="/salons/manage") Manage My Salon
+        a.admin-nav-link(href="/dashboard#salon-qr-codes") Salon QR codes
+        a.admin-nav-link(href="/salons/services") Services offered
+        a.admin-nav-link(href="/salons/analytics") Salon Analytics
+        a.admin-nav-link(href="/appointments/manage") Manage Appointments
+        a.admin-nav-link(href="/salons/availability") Team availability
+        a.admin-nav-link(href="/salons/home-service") Home Visit Area
+        a.admin-nav-link(href="/messages") Messages
+        a.admin-nav-link(href="/chatguard/appeals") Notices & Moderation Reviews
+
+      if user.role === "customer"
+        a.admin-nav-link(href="/#discover") Browse Salons
+        a.admin-nav-link(href="/favourites") My Favourite Salons
+        a.admin-nav-link(href="/appointments") My Appointments
+        a.admin-nav-link(href="/messages") Messages
+
+      a.admin-nav-link(href="/") Go back to homepage
+
+      div.admin-sidebar-bottom
+        span.admin-status-dot ●
+        span= user.role === "admin" ? "Administrator" : user.role === "barber" ? "Salon owner" : "Customer"
+        form(action="/logout" method="POST")
+          button.admin-logout(type="submit") Log out
+
+    main.admin-main
+      header.admin-topbar
+        div
+          p.eyebrow YOUR WORKSPACE
+          h1 Dashboard
+          p.admin-muted Your Barber Finder overview.
+        span.dashboard-role-badge= user.role === "admin" ? "ADMIN" : user.role === "barber" ? "SALON OWNER" : "CUSTOMER"
+
+      section.admin-welcome.dashboard-hero
+        div
+          span.admin-welcome-tag WELCOME BACK
+          h2= user.fullName || user.full_name || "Welcome"
+          p= user.role === "admin" ? "Your platform workspace is ready. Manage salons and review owner applications." : user.role === "barber" ? "Manage your owner application and salon access from one place." : "Find your next cut and discover salons in your area."
+        div.admin-welcome-symbol B.
+
+      //- ADMIN DASHBOARD
+      if user.role === "admin"
+        if adminSummary
+          .admin-data-metrics
+            article.admin-data-metric
+              span Salon records
+              strong= adminSummary.salons
+              small #{adminSummary.active_salons} active listings
+            article.admin-data-metric
+              span Completed booking value
+              strong= "£" + Number(adminSummary.completed_value).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+              small All time · service and travel fees
+            article.admin-data-metric
+              span Pending bookings
+              strong= adminSummary.pending_bookings
+              a(href="/admin/salons") Find the salon
+            article.admin-data-metric
+              span Owner applications
+              strong= adminSummary.pending_owners
+              a(href="/admin/applications") Review queue
+        section.dashboard-section
+          div.dashboard-section-heading
+            div
+              p.eyebrow PLATFORM CONTROL
+              h2 Administration
+              p.admin-muted Everything you need to manage the platform.
+
+          div.dashboard-card-grid
+            a.dashboard-feature-card(href="/admin/categories")
+              span.dashboard-card-label BUSINESS CATEGORIES
+              strong Enable or disable salon categories
+              p Prepare nail, massage and other salon categories, then make them available when you are ready.
+              span.dashboard-card-link Manage business categories →
+            a.dashboard-feature-card(href="/admin/analytics")
+              span.dashboard-card-label PLATFORM INSIGHTS
+              strong Platform Analytics
+              p Compare bookings, completed-booking value and ratings across all salons.
+              span.dashboard-card-link View platform analytics →
+
+            a.dashboard-feature-card(href="/admin/salons")
+              span.dashboard-card-icon
+                svg(viewBox="0 0 24 24" aria-hidden="true")
+                  path(d="M3 10h18M5 10V21h14V10M3 10l2-7h14l2 7M9 21v-7h6v7")
+              span.dashboard-card-label PLATFORM DIRECTORY
+              strong Salon records
+              p Search every salon and inspect its finances, bookings, customers, team, reviews and photos.
+              span.dashboard-card-link Open salon records →
+
+            a.dashboard-feature-card(href="/admin/applications")
+              span.dashboard-card-icon
+                svg(viewBox="0 0 24 24" aria-hidden="true")
+                  circle(cx="9" cy="8" r="4")
+                  path(d="M3 21v-2a6 6 0 0 1 12 0v2M16 3.5a4 4 0 0 1 12 7.5M18 15a5 5 0 0 1 3 4.6V21")
+              span.dashboard-card-label ACCESS CONTROL
+              strong Owner Applications
+              p Review salon-owner registrations and manage access.
+              span.dashboard-card-link Review applications →
+
+      //- CUSTOMER DASHBOARD
+      else if user.role === "customer"
+        - const pagination = appointmentPagination || {}
+        section.dashboard-section
+          div.dashboard-section-heading
+            div
+              p.eyebrow DISCOVER
+              h2 Find your next cut
+              p.admin-muted Explore the salon directory and find a style that suits you.
+
+          div.dashboard-card-grid
+            a.dashboard-feature-card(href="/")
+              span.dashboard-card-icon
+                svg(viewBox="0 0 24 24" aria-hidden="true")
+                  circle(cx="10.5" cy="10.5" r="6.5")
+                  path(d="m16 16 5 5")
+              span.dashboard-card-label SALON DIRECTORY
+              strong Browse Salons
+              p Discover available salons and explore their details.
+              span.dashboard-card-link Explore salons →
+
+            a.dashboard-feature-card(href="/favourites")
+              span.dashboard-card-label YOUR SHORTLIST
+              strong My Favourite Salons
+              p Find salons you've saved and revisit their services when you're ready to book.
+              span.dashboard-card-link View favourite salons
+
+            a.dashboard-feature-card(href="/messages")
+              span.dashboard-card-icon
+                svg(viewBox="0 0 24 24" aria-hidden="true")
+                  path(d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z")
+                  path(d="M8 9h8M8 13h5")
+              span.dashboard-card-label DIRECT MESSAGES
+              strong Messages
+              p Ask a salon a question, share a style reference, or keep visit details together.
+              span.dashboard-card-link Open messages
+
+        section.dashboard-section.customer-appointments
+          div.dashboard-section-heading
+            div
+              p.eyebrow YOUR BOOKINGS
+              h2 My Appointments
+              p.admin-muted View your bookings, check their status, and keep track of your appointments.
+            a.dashboard-card-link(href="/appointments") Manage all appointments →
+
+          if bookingCreated
+            article.customer-bookings-notice(role="status")
+              strong Booking request submitted!
+              p Your appointment request has been sent and is pending confirmation from the salon.
+
+          if appointmentCancelled
+            article.customer-bookings-notice(role="status")
+              strong Appointment cancelled
+              p Your booking has been cancelled successfully.
+
+          //- APPOINTMENT SUMMARY COUNTS
+          div.customer-booking-stats
+            article.customer-booking-stat
+              span Pending
+              strong= pagination.pending ? pagination.pending.total : sections.pending.length
+
+            article.customer-booking-stat
+              span Upcoming
+              strong= pagination.upcoming ? pagination.upcoming.total : sections.upcoming.length
+
+            article.customer-booking-stat
+              span Past confirmed
+              strong= pagination.confirmed ? pagination.confirmed.total : sections.confirmed.length
+
+            article.customer-booking-stat
+              span Ongoing
+              strong= pagination.ongoing ? pagination.ongoing.total : sections.ongoing.length
+
+            article.customer-booking-stat
+              span Cancelled
+              strong= pagination.cancelled ? pagination.cancelled.total : sections.cancelled.length
+
+            article.customer-booking-stat
+              span Completed
+              strong= pagination.completed ? pagination.completed.total : sections.completed.length
+
+          if !appointments.length
+            article.customer-bookings-empty
+              h3 No appointments yet
+              p Your bookings will appear here when you book a service at one of our salons.
+              a.dashboard-card-link(href="/") Browse salons →
+
+          else
+            //- PENDING BOOKINGS
+            section#appointments-pending.customer-booking-section
+              h3 Pending confirmation
+
+              if sections.pending.length
+                each appointment in sections.pending
+                  article.customer-appointment-card(data-live-appointment-id=appointment.id)
+                    div.customer-appointment-top
+                      div
+                        span.customer-appointment-reference= "BOOKING #" + appointment.id
+                        h4= appointment.salon_name
+                        p= appointment.salon_address + ", " + appointment.salon_city
+
+                      span.customer-appointment-status.status-pending= appointment.status === "awaiting_payment" ? "Awaiting fee payment" : "Pending"
+                    a.dashboard-card-link(href="/appointments/"+appointment.id+"/confirmation") Booking details and payment status
+
+                    div.customer-appointment-details
+                      div
+                        span Service
+                        strong= appointment.service_name
+
+                      div
+                        span Barber
+                        strong= appointment.barber_name || "Any available barber"
+
+                      div
+                        span Date and time
+                        strong= new Date(appointment.appointment_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })
+
+                      div
+                        span Price
+                        strong= "£" + Number(appointment.service_price || 0).toFixed(2)
+
+                      if appointment.notes
+                        div
+                          span Your notes
+                          strong= appointment.notes
+
+                    form.customer-cancel-form(
+                      action="/appointments/" + appointment.id + "/customer-cancel"
+                      method="POST"
+                      onsubmit="return confirm('Are you sure you want to cancel this booking?');"
+                    )
+                      input(type="hidden" name="platform_token" value=platformToken)
+
+                      button.customer-cancel-button(type="submit") Cancel appointment
+              else
+                p.admin-muted You have no bookings waiting for confirmation.
+              +customerAppointmentPagination(pagination.pending, "Pending confirmation")
+
+            //- UPCOMING BOOKINGS
+            section#appointments-upcoming.customer-booking-section
+              h3 Upcoming appointments
+
+              if sections.upcoming.length
+                each appointment in sections.upcoming
+                  article.customer-appointment-card(data-live-appointment-id=appointment.id)
+                    div.customer-appointment-top
+                      div
+                        span.customer-appointment-reference= "BOOKING #" + appointment.id
+                        h4= appointment.salon_name
+                        p= appointment.salon_address + ", " + appointment.salon_city
+
+                      span.customer-appointment-status.status-confirmed Confirmed
+
+                    div.customer-appointment-details
+                      div
+                        span Service
+                        strong= appointment.service_name
+
+                      div
+                        span Barber
+                        strong= appointment.barber_name || "Any available barber"
+
+                      div
+                        span Date and time
+                        strong= new Date(appointment.appointment_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })
+
+                      div
+                        span Price
+                        strong= "£" + Number(appointment.service_price || 0).toFixed(2)
+
+                      if appointment.notes
+                        div
+                          span Your notes
+                          strong= appointment.notes
+
+                    form.customer-cancel-form(
+                      action="/appointments/" + appointment.id + "/customer-cancel"
+                      method="POST"
+                      onsubmit="return confirm('Are you sure you want to cancel this booking?');"
+                    )
+                      input(type="hidden" name="platform_token" value=platformToken)
+
+                      button.customer-cancel-button(type="submit") Cancel appointment
+                    +appointmentDirections(appointment)
+              else
+                p.admin-muted You have no upcoming appointments.
+              +customerAppointmentPagination(pagination.upcoming, "Upcoming appointments")
+
+            //- ONGOING BOOKINGS
+            section#appointments-ongoing.customer-booking-section
+              h3 Ongoing appointments
+
+              if sections.ongoing.length
+                each appointment in sections.ongoing
+                  article.customer-appointment-card(data-live-appointment-id=appointment.id)
+                    div.customer-appointment-top
+                      div
+                        span.customer-appointment-reference= "BOOKING #" + appointment.id
+                        h4= appointment.salon_name
+                        p= appointment.salon_address + ", " + appointment.salon_city
+
+                      span.customer-appointment-status.status-ongoing Ongoing
+
+                    div.customer-appointment-details
+                      div
+                        span Service
+                        strong= appointment.service_name
+
+                      div
+                        span Barber
+                        strong= appointment.barber_name || "Any available barber"
+
+                      div
+                        span Date and time
+                        strong= new Date(appointment.appointment_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })
+
+                      div
+                        span Price
+                        strong= "£" + Number(appointment.service_price || 0).toFixed(2)
+                    +appointmentDirections(appointment)
+              else
+                p.admin-muted You have no appointments currently in progress.
+              +customerAppointmentPagination(pagination.ongoing, "Ongoing appointments")
+
+            //- ALL CONFIRMED BOOKINGS
+            section#appointments-confirmed.customer-booking-section
+              h3 Past confirmed appointments
+
+              if sections.confirmed.length
+                each appointment in sections.confirmed
+                  article.customer-appointment-card(data-live-appointment-id=appointment.id)
+                    div.customer-appointment-top
+                      div
+                        span.customer-appointment-reference= "BOOKING #" + appointment.id
+                        h4= appointment.salon_name
+                        p= appointment.salon_address + ", " + appointment.salon_city
+
+                      span.customer-appointment-status.status-confirmed Confirmed
+
+                    div.customer-appointment-details
+                      div
+                        span Service
+                        strong= appointment.service_name
+
+                      div
+                        span Barber
+                        strong= appointment.barber_name || "Any available barber"
+
+                      div
+                        span Date and time
+                        strong= new Date(appointment.appointment_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })
+
+                      div
+                        span Price
+                        strong= "£" + Number(appointment.service_price || 0).toFixed(2)
+                    +appointmentDirections(appointment)
+              else
+                p.admin-muted You have no confirmed appointments.
+              +customerAppointmentPagination(pagination.confirmed, "Past confirmed appointments")
+
+            //- CANCELLED BOOKINGS
+            section#appointments-cancelled.customer-booking-section
+              h3 Cancelled appointments
+
+              if sections.cancelled.length
+                each appointment in sections.cancelled
+                  article.customer-appointment-card(data-live-appointment-id=appointment.id)
+                    div.customer-appointment-top
+                      div
+                        span.customer-appointment-reference= "BOOKING #" + appointment.id
+                        h4= appointment.salon_name
+                        p= appointment.salon_address + ", " + appointment.salon_city
+
+                      span.customer-appointment-status.status-cancelled Cancelled
+
+                    div.customer-appointment-details
+                      div
+                        span Service
+                        strong= appointment.service_name
+
+                      div
+                        span Barber
+                        strong= appointment.barber_name || "Any available barber"
+
+                      div
+                        span Date and time
+                        strong= new Date(appointment.appointment_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })
+
+                      div
+                        span Price
+                        strong= "£" + Number(appointment.service_price || 0).toFixed(2)
+              else
+                p.admin-muted You have no cancelled appointments.
+              +customerAppointmentPagination(pagination.cancelled, "Cancelled appointments")
+
+            //- COMPLETED BOOKINGS
+            section#appointments-completed.customer-booking-section
+              h3 Completed appointments
+
+              if sections.completed.length
+                each appointment in sections.completed
+                  article.customer-appointment-card(data-live-appointment-id=appointment.id)
+                    div.customer-appointment-top
+                      div
+                        span.customer-appointment-reference= "BOOKING #" + appointment.id
+                        h4= appointment.salon_name
+                        p= appointment.salon_address + ", " + appointment.salon_city
+
+                      span.customer-appointment-status.status-completed Completed
+
+                    div.customer-appointment-details
+                      div
+                        span Service
+                        strong= appointment.service_name
+
+                      div
+                        span Barber
+                        strong= appointment.barber_name || "Any available barber"
+
+                      div
+                        span Date and time
+                        strong= new Date(appointment.appointment_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })
+
+                      div
+                        span Price
+                        strong= "£" + Number(appointment.service_price || 0).toFixed(2)
+              else
+                p.admin-muted You have no completed appointments.
+              +customerAppointmentPagination(pagination.completed, "Completed appointments")
+
+      //- BARBER OWNER APPLICATION PENDING
+      else if user.role === "barber" && user.approvalStatus === "pending"
+        section.dashboard-section
+          div.dashboard-section-heading
+            div
+              p.eyebrow ACCOUNT STATUS
+              h2 Your application
+              p.admin-muted Your owner account is waiting for an administrator's decision.
+
+          article.dashboard-status-card
+            span.dashboard-status-icon ...
+            div
+              span.dashboard-status-badge.pending PENDING REVIEW
+              h3 You're in the queue
+              p Your account has been created. Once approved, you can be assigned to a salon and access owner management features.
+
+      //- BARBER OWNER APPLICATION REJECTED
+      else if user.role === "barber" && user.approvalStatus === "rejected"
+        section.dashboard-section
+          article.dashboard-status-card
+            span.dashboard-status-icon !
+            div
+              span.dashboard-status-badge.rejected NOT APPROVED
+              h3 Your application was not approved
+              p Please contact the platform administrator for further information.
+
+      //- APPROVED SALON OWNER DASHBOARD
+      else if user.role === "barber" && user.approvalStatus === "approved"
+        section.dashboard-section
+          div.dashboard-section-heading
+            div
+              p.eyebrow OWNER WORKSPACE
+              h2 Your business
+              p.admin-muted Your account is approved for salon management.
+
+          +bookingReferenceSearch()
+
+          div.dashboard-card-grid
+            a.dashboard-feature-card(href="/salons/analytics")
+              span.dashboard-card-icon
+                svg(viewBox="0 0 24 24" aria-hidden="true")
+                  path(d="M4 19V5M4 19h17M8 15l3-4 3 2 5-7")
+              span.dashboard-card-label BUSINESS INSIGHTS
+              strong Salon Analytics
+              p Review completed revenue, bookings, customer ratings and popular services.
+              span.dashboard-card-link View analytics →
+
+            a.dashboard-feature-card(href="/salons/manage")
+              span.dashboard-card-icon
+                svg(viewBox="0 0 24 24" aria-hidden="true")
+                  path(d="M3 10h18M5 10V21h14V10M3 10l2-7h14l2 7M9 21v-7h6v7")
+              span.dashboard-card-label SALON WORKSPACE
+              strong Manage My Salon
+              p Access your salon management page and maintain your business details.
+              span.dashboard-card-link Open my salon →
+
+            a.dashboard-feature-card(href="/salons/services")
+              span.dashboard-card-icon
+                svg(viewBox="0 0 24 24" aria-hidden="true")
+                  path(d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1")
+              span.dashboard-card-label SERVICE MENU
+              strong Services offered
+              p Add your services with names, prices and durations. Search and edit your salon's full menu.
+              span.dashboard-card-link Add and manage services →
+
+            a.dashboard-feature-card(href="/appointments/manage")
+              span.dashboard-card-icon
+                svg(viewBox="0 0 24 24" aria-hidden="true")
+                  rect(x="3" y="5" width="18" height="16" rx="2")
+                  path(d="M16 3v4M8 3v4M3 11h18")
+              span.dashboard-card-label BOOKING MANAGEMENT
+              strong Manage Appointments
+              p Review customer bookings and confirm, cancel, or complete appointments.
+              span.dashboard-card-link View appointments →
+
+            a.dashboard-feature-card(href="/salons/home-service")
+              span.dashboard-card-icon
+                svg(viewBox="0 0 24 24" aria-hidden="true")
+                  path(d="M3 11l9-8 9 8M5 10v11h14V10M9 21v-7h6v7")
+              span.dashboard-card-label HOME APPOINTMENTS
+              strong Home Visit Area
+              p Set your travel distance, fees and whether you accept home visits.
+              span.dashboard-card-link Manage home visits →
+
+            a.dashboard-feature-card(href="/salons/availability")
+              span.dashboard-card-icon
+                svg(viewBox="0 0 24 24" aria-hidden="true")
+                  rect(x="3" y="5" width="18" height="16" rx="2")
+                  path(d="M16 3v4M8 3v4M3 11h18M8 15h3M8 18h7")
+              span.dashboard-card-label TEAM ROTA
+              strong Team availability
+              p Set weekly shifts, days off and date changes for each team member.
+              span.dashboard-card-link Manage availability →
+
+            a.dashboard-feature-card(href="/messages")
+              span.dashboard-card-icon
+                svg(viewBox="0 0 24 24" aria-hidden="true")
+                  path(d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z")
+                  path(d="M8 9h8M8 13h5")
+              span.dashboard-card-label CUSTOMER MESSAGES
+              strong Messages
+              p Reply to customer questions and keep each visit conversation in one history.
+              span.dashboard-card-link Open inbox
+
+        section#salon-qr-codes.dashboard-section
+          .dashboard-section-heading
+            div
+              p.eyebrow SHARE YOUR SALON
+              h2 Salon QR codes
+              p.admin-muted Let customers find your salon with a quick scan. Print a poster for your shop or download an image to share.
+          if salonQrCodes && salonQrCodes.length
+            .salon-qr-list
+              each salon in salonQrCodes
+                +salonQrCard(salon)
+          else
+            .admin-panel
+              h3 No salon assigned yet
+              p.admin-muted Your QR code will appear here once a salon is assigned to your account.
+              a.dashboard-card-link(href="/salons/manage") Manage My Salon
+
+      footer.dashboard-footer
+        span Barber Finder
+        a(href="/") Return to homepage
+
+    include partials/live-notifications

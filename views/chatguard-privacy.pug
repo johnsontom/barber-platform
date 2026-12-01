@@ -1,0 +1,11 @@
+//- View: chatguard privacy. Handler locations are indexed in docs/ROUTES.md.
+extends platform-layout
+block content
+  h1 Chat privacy and Barber Finder ChatGuard
+  section.platform-panel
+    p Barber Finder checks customer and salon messages automatically to keep bookings on the platform. Local rules detect contact details, social accounts and attempts to avoid the booking process. Messages are not sent to an external AI service for classification.
+    p Ordinary questions about styles, prices, availability and existing appointments are allowed. Service and travel payments made to the salon separately are allowed. Clear contact sharing or external booking arrangements are blocked; uncertain messages receive a warning so you can edit or explain your meaning.
+    p Flagged message evidence is kept for up to #{evidenceDays} days. Incident metadata is normally kept for #{metadataDays} days; open reviews are retained until resolved. Authorized administrators may view flagged evidence and relevant conversation context. Access and administrative decisions are recorded.
+    p These periods apply to moderation records. Ordinary chat history remains part of the existing messaging service. Administrators can issue warnings or temporary restrictions. The system does not permanently ban accounts automatically.
+    p You can request human review of a moderation decision, including while your account or messaging is restricted.
+    a.app-button.app-button-outline(href="/chatguard/appeals") View decisions and request review

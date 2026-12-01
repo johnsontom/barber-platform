@@ -1,0 +1,492 @@
+//- View: admin salon details. Handler locations are indexed in docs/ROUTES.md.
+include mixins/admin-pagination
+
+doctype html
+html(lang="en")
+  head
+    meta(charset="UTF-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title= title
+    link(rel="stylesheet" href="/css/styles.css")
+    link(rel="stylesheet" href="/css/admin-data.css")
+    include partials/theme-head
+
+  body.admin-body
+    aside.admin-sidebar
+      a.admin-brand(href="/dashboard")
+        span.brand-mark B.
+        span Barber Finder
+      include partials/theme-toggle
+      p.admin-nav-label WORKSPACE
+      a.admin-nav-link(href="/dashboard") Overview
+      a.admin-nav-link(href="/admin/categories") Business categories
+      a.admin-nav-link.active(href="/admin/salons") Salon records
+      a.admin-nav-link(href="/admin/analytics") Platform Analytics
+      a.admin-nav-link(href="/admin/applications") Owner Applications
+      a.admin-nav-link(href="/") Go to Home
+      .admin-sidebar-bottom
+        span Administrator access
+        form(action="/logout" method="POST")
+          button.admin-logout(type="submit") Log out
+
+    main.admin-main.admin-data-page
+      header.admin-topbar
+        div
+          p.eyebrow SALON ##{salon.id} · #{salon.city}
+          h1= salon.name
+          p.admin-muted #{salon.address} · #{salon.owner_name || "No owner assigned"}
+        .admin-data-actions
+          span.admin-data-status(class="status-" + salon.status)= salon.status
+          a.admin-data-button(href="/admin/salons/" + salon.id + "/edit") Edit listing
+          a.admin-back-link(href="/admin/salons") All salons
+
+      .admin-data-metrics
+        article.admin-data-metric
+          span Completed booking value
+          strong= money(summary.bookings.completed_value)
+          small= periodLabel
+        article.admin-data-metric
+          span Booking fees retained
+          strong= money(summary.bookings.retained_fee_pence / 100)
+          small Collected less successful refunds
+        article.admin-data-metric
+          span Bookings
+          strong= summary.bookings.bookings
+          small #{summary.bookings.completed} completed · #{summary.bookings.cancelled} cancelled
+        article.admin-data-metric
+          span Awaiting action
+          strong= summary.bookings.pending
+          small #{summary.bookings.confirmed} confirmed, not completed
+        article.admin-data-metric
+          span Booking customers
+          strong= summary.bookings.customers
+          small #{summary.bookings.served_customers} with completed visits
+
+      nav.admin-data-tabs(aria-label="Salon record sections")
+        each tab in tabs
+          a(href=tabUrl(tab) class=state.tab === tab ? "is-active" : "" aria-current=state.tab === tab ? "page" : undefined)= tab === "team" ? "Team & availability" : tab.charAt(0).toUpperCase() + tab.slice(1)
+
+      section.admin-panel.admin-data-filter-panel
+        form.admin-data-filters(action=formPath method="GET")
+          input(type="hidden" name="tab" value=state.tab)
+          if !["overview", "finance"].includes(state.tab)
+            .admin-field.admin-data-search
+              label(for="record-search") Search #{state.tab === "team" ? "barbers" : state.tab}
+              input#record-search(type="search" name="q" value=state.q maxlength="100" placeholder=state.tab === "bookings" ? "Reference, customer, email, service, barber, notes or home address" : state.tab === "reviews" ? "Customer, email, barber, comment or review ID" : state.tab === "team" ? "Barber name, speciality, biography or ID" : state.tab === "customers" ? "Customer name, email or ID" : state.tab === "services" ? "Service name, description or ID" : "Image path or photo ID")
+          .admin-field
+            label(for="start-date") From date
+            input#start-date(type="date" name="start_date" value=state.start_date)
+          .admin-field
+            label(for="end-date") Through date
+            input#end-date(type="date" name="end_date" value=state.end_date)
+          if state.tab === "bookings"
+            .admin-field
+              label(for="booking-status") Booking status
+              select#booking-status(name="status")
+                option(value="") All statuses
+                each status in ["awaiting_payment", "pending", "confirmed", "completed", "cancelled"]
+                  option(value=status selected=state.status === status)= status.replace("_", " ")
+            .admin-field
+              label(for="visit-type") Visit type
+              select#visit-type(name="booking_type")
+                option(value="") All visits
+                option(value="salon" selected=state.booking_type === "salon") Salon visit
+                option(value="home" selected=state.booking_type === "home") Home visit
+            each field in ["customer_id", "service_id", "barber_id"]
+              if state[field]
+                input(type="hidden" name=field value=state[field])
+                p.admin-data-caption Filtered to #{field.replace("_", " ")}: #{state[field]}
+          if state.tab === "reviews"
+            .admin-field
+              label(for="review-type") Review type
+              select#review-type(name="review_type")
+                option(value="") Salon and barber reviews
+                option(value="salon" selected=state.review_type === "salon") Salon reviews
+                option(value="barber" selected=state.review_type === "barber") Barber reviews
+            .admin-field
+              label(for="review-rating") Rating
+              select#review-rating(name="rating")
+                option(value="") All ratings
+                each rating in ["5", "4", "3", "2", "1"]
+                  option(value=rating selected=state.rating === rating)= rating + " stars"
+          .admin-data-actions
+            button.admin-data-button.admin-data-primary(type="submit") Apply filters
+            a.admin-data-button(href=clearUrl) Clear search
+            a.admin-data-button(href=formPath + "?tab=" + state.tab) All dates
+        p.admin-data-caption= ["reviews", "gallery"].includes(state.tab) ? "Dates filter when records were added. Booking totals above use appointment dates." : state.tab === "team" ? "Booking totals use appointment dates. Weekly rotas are current; date changes use their effective date." : "Booking figures use scheduled appointment dates. Leave dates blank for the full history."
+
+      if state.tab === "overview"
+        .admin-data-grid
+          section.admin-panel
+            p.eyebrow BUSINESS PROFILE
+            h2 Business and owner
+            dl.admin-data-details
+              div
+                dt Salon ID / status
+                dd #{salon.id} / #{salon.status}
+              div
+                dt Address
+                dd #{salon.address}, #{salon.city}
+              div
+                dt Created
+                dd= date(salon.created_at)
+              div
+                dt Owner
+                dd= salon.owner_name || "Not assigned"
+              div
+                dt Owner email / account ID
+                dd #{salon.owner_email || "Not assigned"} / #{salon.owner_id || "Not assigned"}
+              div
+                dt Owner role / approval
+                dd #{salon.owner_role || "Not assigned"} / #{salon.owner_approval || "Not assigned"}
+              div
+                dt Owner registered
+                dd= date(salon.owner_created_at)
+              div
+                dt Coordinates
+                dd= salon.latitude != null && salon.longitude != null ? salon.latitude + ", " + salon.longitude : "Not recorded"
+              div
+                dt Opening hours
+                dd= openingHours
+            h3 About the salon
+            p.admin-data-text= salon.description || "No description provided."
+            if asset(salon.cover_image)
+              img.admin-data-cover(src=asset(salon.cover_image) alt=salon.name + " cover" loading="lazy")
+            p.admin-data-caption Cover image: #{salon.cover_image || "Not provided"}
+          section.admin-panel
+            p.eyebrow AT A GLANCE
+            h2 Team, feedback and activity
+            dl.admin-data-details
+              div
+                dt Team / services / gallery photos
+                dd #{summary.inventory.barbers} / #{summary.inventory.services} / #{summary.inventory.images}
+              div
+                dt Saved weekly rotas
+                dd #{summary.inventory.saved_rotas} of #{summary.inventory.barbers} barbers
+              div
+                dt Salon reviews
+                dd #{summary.salonReviews.count} · #{summary.salonReviews.average == null ? "No rating" : Number(summary.salonReviews.average).toFixed(1) + " / 5"}
+              div
+                dt Barber reviews
+                dd #{summary.barberReviews.count} · #{summary.barberReviews.average == null ? "No rating" : Number(summary.barberReviews.average).toFixed(1) + " / 5"}
+              div
+                dt Latest salon review in period
+                dd= date(summary.salonReviews.latest)
+              div
+                dt Lifetime completed value
+                dd= money(summary.lifetime.completed_value)
+              div
+                dt First / latest booked visit
+                dd #{date(summary.lifetime.first_booking)} / #{date(summary.lifetime.last_booking)}
+              div
+                dt Customer conversations / messages · all time
+                dd #{summary.messaging.conversations} / #{summary.messaging.messages}
+              div
+                dt Latest message
+                dd= date(summary.messaging.last_message)
+            .admin-data-actions
+              a.admin-data-button(href=tabUrl("team")) Inspect the team
+              a.admin-data-button(href=tabUrl("bookings")) Open booking history
+            if !salon.owner_id || salon.owner_approval !== "approved" || !salon.cover_image || Number(summary.inventory.saved_rotas) < Number(summary.inventory.barbers)
+              h3 Items to review
+              ul.admin-data-attention
+                if !salon.owner_id
+                  li No salon owner is assigned.
+                else if salon.owner_approval !== "approved"
+                  li Owner access is #{salon.owner_approval || "not recorded"}.
+                if !salon.cover_image
+                  li The salon has no cover image.
+                if Number(summary.inventory.saved_rotas) < Number(summary.inventory.barbers)
+                  li Some barbers still use the default salon rota.
+          section.admin-panel
+            p.eyebrow HOME VISITS
+            h2 Coverage and travel pricing
+            if visits.error
+              p= visits.error
+            else
+              dl.admin-data-details
+                div
+                  dt Home visits
+                  dd= visits.enabled ? "Enabled" : "Disabled"
+                div
+                  dt Departure address
+                  dd= visits.originReady ? "Saved salon address · verified when quoting" : "Salon address needs updating"
+                div
+                  dt Maximum round trip
+                  dd #{visits.maxRoundTripMiles} miles
+                div
+                  dt Departure / return buffers
+                  dd #{visits.departureBufferMinutes} / #{visits.returnBufferMinutes} minutes
+              each band in visits.bands
+                p Up to #{band.upToMiles} round-trip miles: #{money(band.feePence / 100)}
+
+      else
+        section.admin-panel#records
+          .admin-panel-heading
+            div
+              p.eyebrow= periodLabel
+              h2= state.tab === "finance" ? "Financial breakdown" : state.tab === "team" ? "Barbers and weekly availability" : state.tab.charAt(0).toUpperCase() + state.tab.slice(1)
+            span.admin-count= results.total
+
+          if state.tab === "finance"
+            h3 Platform booking fees
+            .admin-data-mini-metrics
+              div
+                span Fees collected
+                strong= money(summary.bookings.collected_fee_pence / 100)
+              div
+                span Fees refunded
+                strong= money(summary.bookings.refunded_fee_pence / 100)
+              div
+                span Booking fees retained
+                strong= money(summary.bookings.retained_fee_pence / 100)
+              div
+                span Pending refunds
+                strong= money(summary.bookings.pending_refund_pence / 100)
+              div
+                span Failed refunds
+                strong= money(summary.bookings.failed_refund_pence / 100)
+            p.admin-muted Retained fees are collected fees less successful refunds, before Stripe processing costs. Pending and failed refunds remain included until successful. Unpaid fees are excluded.
+            a.admin-data-record-link(href=tabUrl("bookings")) View fees for each booking
+            h3 Service and travel values
+            .admin-data-mini-metrics
+              div
+                span Completed services
+                strong= money(summary.bookings.service_value)
+              div
+                span Completed travel fees
+                strong= money(summary.bookings.travel_value)
+              div
+                span Average completed booking
+                strong= money(Number(summary.bookings.completed) ? Number(summary.bookings.completed_value) / Number(summary.bookings.completed) : 0)
+              div
+                span Confirmed value
+                strong= money(summary.bookings.confirmed_value)
+              div
+                span Pending value
+                strong= money(summary.bookings.pending_value)
+              div
+                span Cancelled value
+                strong= money(summary.bookings.cancelled_value)
+            p.admin-muted Pending, confirmed and cancelled values are excluded from completed value.
+
+          if results.rows.length
+            if state.tab === "finance"
+              .admin-data-table-wrap
+                table.admin-data-table
+                  caption Monthly booking values and platform fees · grouped by appointment month
+                  thead
+                    tr
+                      th Month
+                      th Bookings
+                      th Completed
+                      th Service value
+                      th Travel fees
+                      th Completed total
+                      th Fees collected
+                      th Fees refunded
+                      th Fees retained
+                      th Cancelled
+                  tbody
+                    each row in results.rows
+                      tr
+                        td= row.month
+                        td= row.bookings
+                        td= row.completed
+                        td= money(row.service_value)
+                        td= money(row.travel_value)
+                        td= money(row.completed_value)
+                        td= money(row.collected_fee_pence / 100)
+                        td= money(row.refunded_fee_pence / 100)
+                        td= money(row.retained_fee_pence / 100)
+                        td= row.cancelled
+            if state.tab === "bookings"
+              .admin-data-record-list
+                each row in results.rows
+                  article.admin-data-booking
+                    .admin-data-salon-heading
+                      div
+                        a.admin-data-record-link(href="/appointments/" + row.id + "/confirmation")= row.reference
+                        h3= row.service_name || "Service not recorded"
+                        p #{date(row.appointment_at)} · #{row.booking_type === "home" ? "Home visit" : "Salon visit"}
+                      div
+                        span.admin-data-status(class="status-" + row.status)= row.status
+                        strong.admin-data-booking-value= money(row.total_value)
+                    p #{row.customer_name || "Customer not recorded"} · #{row.customer_email || "Email not recorded"}
+                    p Barber: #{row.barber_name || "Any available barber"} · #{row.duration || "Unknown"} minutes
+                    .admin-data-mini-metrics.admin-data-booking-fees
+                      div
+                        span Booking fee
+                        strong= money(row.booking_fee_pence / 100)
+                      div
+                        span Fee collected
+                        strong= money(row.collected_fee_pence / 100)
+                      div
+                        span Fee refunded
+                        strong= money(row.refunded_fee_pence / 100)
+                      div
+                        span Fee retained
+                        strong= money(row.retained_fee_pence / 100)
+                    if row.payment_id
+                      p Booking fee payment: #{row.payment_status === "created" ? "Checkout not started" : row.payment_status === "pending" ? "Awaiting payment" : row.payment_status === "paid" ? "Paid" : row.payment_status === "failed" ? "Payment failed" : "Payment expired"}#{row.paid_at ? " · collected " + date(row.paid_at) : ""}
+                      if row.refund_status
+                        p Booking fee refund: #{row.refund_status === "succeeded" ? "Refunded" : row.refund_status === "pending" ? "Pending refund" : "Refund failed"}#{row.refunded_at ? " · " + date(row.refunded_at) : ""}
+                    else
+                      p.admin-muted No booking fee recorded for this booking.
+                    details.admin-data-management
+                      summary Booking details, notes and price
+                      dl.admin-data-details
+                        div
+                          dt Customer / service / barber IDs
+                          dd #{row.customer_id} / #{row.service_id} / #{row.barber_id || "Unassigned"}
+                        div
+                          dt Booking created
+                          dd= date(row.created_at)
+                        div
+                          dt Service value / travel fee
+                          dd #{money(row.service_value)} / #{money(row.travel_value)}
+                        div
+                          dt Price record
+                          dd= row.snapshot_id ? "Saved at booking" : "Legacy booking: current service price used"
+                        div
+                          dt Customer notes
+                          dd.admin-data-text= row.notes || "No notes"
+                        if row.booking_type === "home"
+                          div
+                            dt Home address
+                            dd= row.service_address
+                          div
+                            dt Outbound / return / round-trip distance
+                            dd #{(Number(row.outbound_distance_meters) / 1609.344).toFixed(2)} / #{(Number(row.return_distance_meters) / 1609.344).toFixed(2)} / #{(Number(row.round_trip_distance_meters) / 1609.344).toFixed(2)} miles
+                          div
+                            dt Outbound / return journey
+                            dd #{row.outbound_duration_minutes} / #{row.return_duration_minutes} minutes
+                          div
+                            dt Departure / treatment finish / return
+                            dd #{date(row.estimated_departure_at)} / #{date(row.estimated_completion_at)} / #{date(row.estimated_return_at)}
+                          div
+                            dt Reserved from / through
+                            dd #{date(row.reserved_start)} / #{date(row.reserved_end)}
+                        if row.snapshot_id
+                          div
+                            dt Price checked / quote version
+                            dd #{date(row.quoted_at)} / #{row.quote_version}
+                      a.admin-data-button(href="/appointments/" + row.id + "/confirmation") Open appointment record
+            if state.tab === "customers"
+              .admin-data-table-wrap
+                table.admin-data-table
+                  caption Customers who booked this salon
+                  thead
+                    tr
+                      th Customer
+                      th Bookings / completed
+                      th Completed value
+                      th First / latest visit
+                      th History
+                  tbody
+                    each row in results.rows
+                      tr
+                        td
+                          strong= row.full_name
+                          span.admin-data-cell-detail= row.email
+                          small Account ##{row.id} · registered #{date(row.created_at, false)}
+                        td #{row.bookings} / #{row.completed}
+                        td= money(row.completed_value)
+                        td #{date(row.first_booking)} / #{date(row.last_booking)}
+                        td
+                          a.admin-data-record-link(href=bookingUrl({ customer_id: row.id })) View bookings
+            if state.tab === "team"
+              .admin-data-record-list
+                each row in results.rows
+                  article.admin-data-booking
+                    .admin-data-salon-heading
+                      div
+                        span.admin-data-kicker Barber ##{row.id}
+                        h3= row.full_name
+                        p= row.speciality
+                      if asset(row.profile_image)
+                        img.admin-data-avatar(src=asset(row.profile_image) alt=row.full_name loading="lazy")
+                    p.admin-data-text= row.bio || "No biography provided."
+                    p #{row.bookings} bookings · #{row.completed} completed · #{money(row.completed_value)} completed value
+                    p Services: #{money(row.service_value)} · travel: #{money(row.travel_value)} · rating: #{row.rating == null ? "No ratings" : Number(row.rating).toFixed(1) + " / 5"} (#{row.review_count || 0} reviews)
+                    p.admin-data-caption Added #{date(row.created_at)} · latest booked visit #{date(row.last_booking)}
+                    p.admin-data-caption Profile image: #{row.profile_image || "Not provided"}
+                    details.admin-data-management
+                      summary= row.rotaSaved ? "Saved weekly rota" : "Default salon rota — no manager rota saved"
+                      .admin-data-rota
+                        each day in row.weekly
+                          div
+                            strong= day.name
+                            span= day.is_working ? day.start_time + "–" + day.end_time : "Day off"
+                    a.admin-data-record-link(href=bookingUrl({ barber_id: row.id })) View this barber's bookings
+            if state.tab === "services"
+              .admin-data-record-list
+                each row in results.rows
+                  article.admin-data-booking
+                    .admin-data-salon-heading
+                      div
+                        span.admin-data-kicker Service ##{row.id} · #{row.duration_minutes} minutes
+                        h3= row.name
+                      strong.admin-data-booking-value= money(row.price)
+                    if asset(row.image_url)
+                      img.admin-data-service-image(src=asset(row.image_url) alt=row.name loading="lazy")
+                    p.admin-data-text= row.description || "No description provided."
+                    p #{row.bookings} bookings · #{row.completed} completed · #{money(row.completed_value)} completed value
+                    p Service value: #{money(row.service_value)} · travel fees: #{money(row.travel_value)}
+                    p.admin-data-caption Added #{date(row.created_at)} · latest booked visit #{date(row.last_booking)}
+                    a.admin-data-record-link(href=bookingUrl({ service_id: row.id })) View this service's bookings
+            if state.tab === "reviews"
+              .admin-data-record-list
+                each row in results.rows
+                  article.admin-data-booking
+                    .admin-data-salon-heading
+                      div
+                        span.admin-data-kicker #{row.review_type} review ##{row.id}
+                        h3= row.customer_name
+                        p #{row.customer_email} · customer ##{row.customer_id}
+                      strong #{row.rating} / 5
+                    if row.barber_name
+                      p Barber: #{row.barber_name}
+                    p.admin-data-text= row.comment || "No written comment."
+                    p.admin-data-caption= date(row.created_at)
+            if state.tab === "gallery"
+              .admin-data-gallery
+                each row in results.rows
+                  figure
+                    if asset(row.image_url)
+                      a(href=asset(row.image_url) target="_blank" rel="noopener noreferrer")
+                        img(src=asset(row.image_url) alt=salon.name + " gallery photo " + row.id loading="lazy")
+                    figcaption
+                      strong Photo ##{row.id}
+                      span= row.image_url
+                      small= date(row.created_at)
+            +recordPagination(results, pageUrl)
+          else
+            .admin-data-empty
+              h3 No matching records
+              p Clear the search or dates to explore the full salon history.
+
+        if state.tab === "team"
+          section.admin-panel#date-changes
+            h2 Date changes and days off
+            p.admin-muted These date changes override the weekly rota for the named barber.
+            if results.overrides.rows.length
+              .admin-data-table-wrap
+                table.admin-data-table
+                  caption Saved availability date changes
+                  thead
+                    tr
+                      th Barber
+                      th Date
+                      th Availability
+                  tbody
+                    each row in results.overrides.rows
+                      tr
+                        td #{row.full_name} · ##{row.barber_id}
+                        td= row.date_value
+                        td= Number(row.is_working) ? row.start_time.slice(0, 5) + "–" + row.end_time.slice(0, 5) : "Day off"
+              +recordPagination(results.overrides, pageUrl, "override_page", "date-changes")
+            else
+              p.admin-muted No date changes match these filters.
+
+      p.admin-data-caption Completed value includes service and travel fees for appointments marked completed; service and travel payments are not tracked. Platform booking fees use saved payment records, independently of appointment status, before Stripe processing costs. Retained fees subtract successful refunds; pending and failed refunds remain included until successful. All booking totals use appointment dates. #{summary.bookings.legacy_completed} completed booking(s) in this period have no saved price and use the current service price.

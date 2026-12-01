@@ -1,0 +1,32 @@
+//- View: salon qr print. Handler locations are indexed in docs/ROUTES.md.
+doctype html
+html(lang="en")
+  head
+    meta(charset="UTF-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    meta(name="robots" content="noindex, nofollow")
+    title= title
+    link(rel="stylesheet" href="/css/salon-qr.css")
+    script(src="/js/salon-qr-print.js" defer)
+    include partials/theme-head
+  body.salon-qr-print-page
+    .salon-qr-print-toolbar
+      a(href="/dashboard#salon-qr-codes") Back to dashboard
+      button.salon-qr-button(type="button" data-print-poster) Print poster
+      include partials/theme-toggle
+      p Choose your printer or save as PDF. For a clean poster, turn off headers and footers in the print settings.
+      if qr.localPreview
+        p.salon-qr-notice= qr.notice
+    main.salon-qr-poster
+      p.salon-qr-poster-brand Barber Finder
+      p.salon-qr-poster-eyebrow YOUR NEXT VISIT STARTS HERE
+      h1= salon.name
+      if salon.city
+        p.salon-qr-poster-city= salon.city
+      h2 Scan to view our salon
+      p.salon-qr-poster-intro Explore our services and book your next appointment.
+      img.salon-qr-poster-image(src=qrImage width="400" height="400" alt="Scan this QR code to visit " + salon.name + " on Barber Finder")
+      p.salon-qr-poster-instruction Open your phone camera and point it at the QR code.
+      a.salon-qr-poster-url(href=qr.url)= qr.url
+      if qr.localPreview
+        p.salon-qr-poster-preview Local preview - use the live website address before sharing.
