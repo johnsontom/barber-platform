@@ -1,0 +1,42 @@
+//- View: booking payment. Handler locations are indexed in docs/ROUTES.md.
+extends platform-layout
+block content
+  h1 Booking fee payment
+  if mode === "test"
+    p.app-alert Stripe test mode — use a Stripe test card. No real money is collected.
+  section.platform-panel
+    p Appointment ##{payment.appointment_id} · #{payment.appointment_status}
+    dl.quote-breakdown
+      div
+        dt Service price
+        dd £#{Number(payment.service_price).toFixed(2)}
+      if payment.booking_type === "home"
+        div
+          dt Home travel charge
+          dd £#{Number(payment.travel_fee).toFixed(2)}
+      div
+        dt Barber Finder platform booking fee
+        dd £#{(Number(payment.fee_pence)/100).toFixed(2)}
+      div
+        dt Total appointment cost
+        dd £#{(Number(payment.service_price)+Number(payment.travel_fee)+Number(payment.fee_pence)/100).toFixed(2)}
+      div
+        dt Pay to the salon separately
+        dd £#{(Number(payment.service_price)+Number(payment.travel_fee)).toFixed(2)}
+      div
+        dt Pay online now
+        dd £#{(Number(payment.fee_pence)/100).toFixed(2)}
+    p(role="status") Payment: #{payment.status}
+    if payment.failure_code
+      p The last payment attempt could not complete. You can retry while the appointment hold is active.
+    if payment.refund_status
+      p(role="status") Booking fee refund: #{payment.refund_status}
+      p Stripe processing and bank processing take additional time. A failed refund is reviewed by an administrator.
+    each notice in notices
+      p.app-alert(role="status")= notice.body
+    if user.role === "customer" && payment.appointment_status === "awaiting_payment" && new Date(payment.hold_expires_at) > new Date()
+      p This unpaid slot is held until #{new Date(payment.hold_expires_at).toLocaleString("en-GB")}. Cancel or let the hold expire if you decide not to pay.
+      form(method="POST")
+        input(type="hidden" name="platform_token" value=platformToken)
+        button.app-button.app-button-primary(type="submit") Pay £#{(Number(payment.fee_pence)/100).toFixed(2)} booking fee with Stripe
+    a.app-button.app-button-outline(href="/appointments/"+payment.appointment_id+"/confirmation") Appointment details

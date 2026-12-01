@@ -1,0 +1,18 @@
+mixin bookingPaymentStatus(payment, user)
+  if payment
+    section.platform-panel(aria-label="Platform fee and refund")
+      h3 Barber Finder platform booking fee
+      p £#{(Number(payment.fee_pence)/100).toFixed(2)} · #{payment.status}
+      p Total appointment cost: £#{(Number(payment.service_price)+Number(payment.travel_fee)+Number(payment.fee_pence)/100).toFixed(2)}
+      p Service and home travel are paid to the salon separately.
+      if payment.refund_status
+        p(role="status") Booking fee refund: #{payment.refund_status}
+        if payment.refund_status === "pending"
+          p The refund has been initiated. Bank processing takes additional time.
+        else if payment.refund_status === "succeeded"
+          p Stripe has processed the refund. Your bank may take several working days to show it.
+        else
+          p This refund needs administrator attention and can be retried.
+      if payment.appointment_status === "awaiting_payment"
+        p Your appointment request will reach the salon after payment is verified. The unpaid hold expires at #{new Date(payment.hold_expires_at).toLocaleString("en-GB")}.
+      a.app-button.app-button-outline(href="/appointments/"+payment.appointment_id+"/payment") View payment and refund status

@@ -1,0 +1,21 @@
+mixin customerAppointmentPagination(result, label)
+  if result && result.total
+    nav.customer-appointment-pagination(aria-label=label + " pages")
+      p.admin-muted Showing #{result.start}–#{result.end} of #{result.total} appointments · Page #{result.page} of #{result.pages}
+      if result.pages > 1
+        .customer-appointment-page-links
+          if result.previous
+            a.customer-appointment-page-link(href=result.previous aria-label="Previous page of " + label) Previous
+          else
+            span.customer-appointment-page-link(aria-disabled="true") Previous
+          each link in result.links
+            if link.gap
+              span.customer-appointment-page-gap(aria-hidden="true") …
+            else if link.current
+              span.customer-appointment-page-link(aria-current="page" aria-label="Page " + link.page)= link.page
+            else
+              a.customer-appointment-page-link(href=link.href aria-label="Page " + link.page + " of " + label)= link.page
+          if result.next
+            a.customer-appointment-page-link(href=result.next aria-label="Next page of " + label) Next
+          else
+            span.customer-appointment-page-link(aria-disabled="true") Next

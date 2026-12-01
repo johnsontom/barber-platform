@@ -1,0 +1,57 @@
+include appointment-fold-toggle
+
+mixin customerAppointmentCard(appointment, platformToken)
+  li
+    details.appointment-card-fold(data-appointment-card data-live-appointment-id=appointment.id)
+      summary.appointment-card-summary
+        .record-main
+          p.record-title= appointment.service_name
+          p.record-meta= appointment.when
+          p.record-meta #{appointment.salon_name} · #{appointment.reference} · #{appointment.bookingTypeLabel}
+        .appointment-summary-side
+          span.status-pill(class=appointment.statusClass)= appointment.statusLabel
+          +appointmentFoldToggle()
+      .owner-card-grid
+        div
+          span Reference
+          strong= appointment.reference
+        div
+          span Team member
+          strong= appointment.barber_name || "Salon team"
+        div
+          span Date and time
+          strong= appointment.when
+        div
+          span Price
+          strong= appointment.priceLabel
+        div
+          span Duration
+          strong #{appointment.duration} minutes
+        div
+          span Visit type
+          strong= appointment.bookingTypeLabel
+        div
+          span Salon
+          strong= appointment.salon_name
+        div
+          span Salon address
+          strong #{appointment.salon_address}, #{appointment.salon_city}
+      if appointment.homeVisit
+        p.record-note
+          strong Home address: 
+          | #{appointment.service_address}
+        p.record-meta Service #{appointment.servicePriceLabel} + travel #{appointment.travelFeeLabel} · #{appointment.roundTripMiles} miles round trip
+        p.record-meta Depart #{appointment.departureTime} · arrive #{appointment.whenTime} · finish #{appointment.endTime} · return #{appointment.returnTime}
+        if appointment.setupMinutes
+          p.record-meta Setup #{appointment.setupMinutes} min · treatment starts #{appointment.treatmentStartTime}
+      if appointment.notes
+        p.record-note
+          strong Note: 
+          | #{appointment.notes}
+      .owner-card-actions
+        a.app-button.app-button-small.app-button-outline(href="/appointments/" + appointment.id + "/confirmation") Open booking page
+        +appointmentDirections(appointment, true)
+        if appointment.canCancel
+          form(method="POST" action="/appointments/" + appointment.id + "/customer-cancel" onsubmit="return confirm('Cancel this appointment?');")
+            input(type="hidden" name="platform_token" value=platformToken)
+            button.app-button.app-button-small.app-button-quiet(type="submit") Cancel

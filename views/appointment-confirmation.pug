@@ -1,0 +1,205 @@
+//- View: appointment confirmation. Handler locations are indexed in docs/ROUTES.md.
+include mixins/appointment-directions
+
+doctype html
+html(lang="en")
+  head
+    meta(charset="UTF-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title= title || "Your booking | Barber Finder"
+    link(rel="stylesheet" href="/css/styles.css")
+    link(rel="stylesheet" href="/css/booking.css")
+    link(rel="stylesheet" href="/css/directions.css")
+
+    link(rel="stylesheet" href="/css/platform.css")
+    include partials/theme-head
+
+  body.appointment-page.booking-page
+    header.app-topbar
+      .app-container.app-topbar-inner
+        a.app-brand(href="/")
+          span.app-brand-mark B.
+          span.app-brand-name Barber Finder
+        nav.app-topbar-links(aria-label="Booking navigation")
+          if isCustomer
+            a(href="/appointments") My appointments
+          else if user.role === "barber"
+            a(href="/appointments/manage") Manage appointments
+          a(href="/messages") Messages
+          if isCustomer
+            a(href="/booking") Book again
+          a.app-button.app-button-small.app-button-primary(href="/dashboard") Dashboard
+
+          include partials/theme-toggle
+
+    main(data-live-appointment-view=appointment.id)
+      section.app-hero
+        .app-container
+          p.app-eyebrow Booking #{appointment.reference}
+          if !isCustomer
+            h1.app-title Booking details
+            p.app-lede Review the customer, service and appointment details.
+          else if appointment.status === "cancelled"
+            h1.app-title This booking is cancelled
+            p.app-lede Nothing else is needed. If that was not what you wanted, you can make a new booking.
+          else if appointment.status === "pending"
+            h1.app-title Your request is with the team
+            p.app-lede Your slot is held as pending. #{appointment.barber_name || "The salon"} will confirm the appointment, and you can cancel it here while it is still pending.
+          else if appointment.status === "completed"
+            h1.app-title This visit is complete
+            p.app-lede Thank you for visiting. You can book again whenever you are ready.
+          else
+            h1.app-title You are booked in
+            p.app-lede Keep this page or bookmark it so you can check the details or cancel before the appointment starts.
+
+      section.app-section
+        .app-container
+          if notice === "created"
+            p.app-alert.app-alert-success(role="status") Your booking request was sent successfully.
+          if notice === "cancelled"
+            p.app-alert.app-alert-success(role="status") Your booking has been cancelled.
+
+          .app-grid.two-col
+            section.app-panel
+              .app-panel-head
+                div
+                  p.app-eyebrow Your appointment
+                  h2= appointment.service_name
+                span.status-pill(class=appointment.statusClass)= appointment.statusLabel
+
+              p.app-muted= appointment.when
+
+              ul.confirmation-list
+                li
+                  span Reference
+                  span= appointment.reference
+                li
+                  span Status
+                  span= appointment.statusLabel
+                li
+                  span Treatment
+                  span= appointment.service_name
+                li
+                  span Visit type
+                  span= appointment.bookingTypeLabel
+                if appointment.homeVisit
+                  li
+                    span Home address
+                    span= appointment.service_address
+                li
+                  span With
+                  span= appointment.barber_name || "Salon team"
+                li
+                  span Date
+                  span= appointment.whenDay
+                li
+                  span= appointment.homeVisit ? "Arrival and completion" : "Time"
+                  span= appointment.whenTime + " - " + appointment.endTime
+                li
+                  span Quoted total
+                  span= appointment.priceLabel
+                if appointment.homeVisit
+                  li
+                    span Service price
+                    span= appointment.servicePriceLabel
+                  li
+                    span Travel fee
+                    span= appointment.travelFeeLabel
+                  li
+                    span Outbound road journey
+                    span #{appointment.outboundMiles} miles · #{appointment.outbound_duration_minutes} min
+                  li
+                    span Return road journey
+                    span #{appointment.returnMiles} miles · #{appointment.return_duration_minutes} min
+                  li
+                    span Round-trip distance
+                    span #{appointment.roundTripMiles} miles
+                  li
+                    span Service duration
+                    span #{appointment.duration} min
+                  if appointment.setupMinutes
+                    li
+                      span Setup after arrival
+                      span #{appointment.setupMinutes} min
+                    li
+                      span Treatment starts
+                      span= appointment.treatmentStartTime
+                  li
+                    span Estimated salon departure
+                    span= appointment.departureTime
+                  li
+                    span Estimated return to salon
+                    span= appointment.returnTime
+                li
+                  span Name
+                  span= appointment.customer_name
+                li
+                  span Email
+                  span= appointment.customer_email
+                if appointment.notes
+                  li
+                    span Notes
+                    span= appointment.notes
+
+              include mixins/booking-payment-status
+              +bookingPaymentStatus(payment, user)
+              if user.role === "admin" && appointment.status !== "completed" && appointment.status !== "cancelled"
+                form(method="POST" action="/admin/payments/appointments/"+appointment.id+"/cancel")
+                  input(type="hidden" name="platform_token" value=platformToken)
+                  input.app-input(type="text" name="reason" maxlength="1000" required placeholder="Reason for cancellation")
+                  button.app-button.app-button-quiet(type="submit") Cancel and refund booking fee
+              .app-form-actions
+                if isCustomer
+                  a.app-button.app-button-outline(href="/appointments") All my appointments
+                  a.app-button.app-button-quiet(href="/booking?salon_id=" + appointment.salon_id) Book again
+                else if user.role === "barber"
+                  a.app-button.app-button-outline(href="/appointments/manage") Manage appointments
+                else
+                  a.app-button.app-button-outline(href="/dashboard") Back to dashboard
+
+              if isCustomer && appointment.canCancel
+                .app-rule
+                form(
+                  method="POST"
+                  action="/appointments/" + appointment.id + "/customer-cancel"
+                  onsubmit="return confirm('Cancel this appointment?');"
+                )
+                  input(type="hidden" name="return_to" value="confirmation")
+                  input(type="hidden" name="platform_token" value=platformToken)
+                  button.app-button.app-button-quiet(type="submit") Cancel this appointment
+
+            aside.app-panel.app-summary
+              p.app-eyebrow= appointment.homeVisit ? "Your professional comes to you" : "Where to find us"
+              h2= appointment.salon_name
+              p.app-muted #{appointment.salon_address}, #{appointment.salon_city}
+              if isCustomer
+                +appointmentDirections(appointment)
+              .app-rule
+              p.app-eyebrow What happens next
+              if !isCustomer
+                p.app-muted= "This appointment is " + appointment.statusLabel.toLowerCase() + "."
+                if user.role === "barber" && (appointment.status === "pending" || appointment.status === "confirmed")
+                  p.app-help Use Manage appointments to update the booking status.
+              else if appointment.status === "awaiting_payment"
+                p.app-muted Complete the booking fee payment to send this request to the salon.
+              else if appointment.status === "pending"
+                p.app-muted The salon will confirm your request. Your booking stays visible in your appointments page.
+              else if appointment.status === "confirmed"
+                p.app-muted= appointment.homeVisit ? "Your home visit is confirmed. Be ready at the address for the arrival time shown above." : "You are confirmed. Arrive a few minutes early and bring any style references you have."
+              else if appointment.status === "cancelled"
+                p.app-muted This booking no longer holds a chair. Choose a new time when you are ready.
+              else
+                p.app-muted This appointment has been completed. We hope to see you again.
+              if isCustomer
+                p.app-help You can cancel online until the appointment starts, as long as it is still pending or confirmed.
+              if appointment.homeVisit
+                p.app-help Traffic times are estimates. Service and travel are paid to the salon separately.
+                p.app-help Powered by Google Maps
+
+    footer.app-footer
+      .app-container.app-footer-inner
+        span
+          strong B.
+          |  Barber Finder
+        span © 2026 Barber Finder · 
+    include partials/live-notifications

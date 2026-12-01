@@ -1,0 +1,346 @@
+//- View: manage barbers. Handler locations are indexed in docs/ROUTES.md.
+- const staffTitle = typeof staff_singular === "undefined" ? "Barber" : staff_singular
+- const staffPlural = typeof staff_plural === "undefined" ? "Barbers" : staff_plural
+include mixins/barber-service-picker
+doctype html
+html(lang="en")
+  head
+    meta(charset="UTF-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title= title + " | Barber Finder"
+    link(rel="stylesheet" href="/css/styles.css")
+    link(rel="stylesheet" href="/css/barber-team.css")
+
+    include partials/theme-head
+
+  body.admin-body
+    aside.admin-sidebar
+      a.admin-brand(href="/dashboard")
+        span.brand-mark B.
+        span Barber Finder
+
+      include partials/theme-toggle
+      p.admin-nav-label WORKSPACE
+      a.admin-nav-link(href="/dashboard") Overview
+      a.admin-nav-link(href="/salons/manage") Manage Salons
+      a.admin-nav-link(href="/salons/" + salon.id + "/services") Services offered
+      a.admin-nav-link(href="/salons/availability?salon_id=" + salon.id) Team availability
+      a.admin-nav-link(href="/") Go to Home
+
+      div.admin-sidebar-bottom
+        span.admin-status-dot ●
+        span Approved salon owner
+        form(action="/logout" method="POST")
+          button.admin-logout(type="submit") Log out
+
+    main.admin-main
+      header.admin-topbar
+        div
+          p.eyebrow SALON MANAGEMENT
+          h1= "Manage " + staffPlural
+          p.admin-muted= "Add and manage the team at " + salon.name
+        a.admin-back-link(href="/dashboard") ← Dashboard
+
+      section.admin-welcome
+        div
+          span.admin-welcome-tag YOUR TEAM
+          h2 Meet your team.
+          p Add team profiles so customers can learn about your #{staffPlural.toLowerCase()}.
+          p Select the services each team member offers. Only those services can be booked with that person.
+          a.admin-back-link(href="/salons/" + salon.id + "/services") Add or manage salon services →
+
+      section.admin-content-grid
+        //- Add barber
+        section.admin-panel
+          div.admin-panel-heading
+            div
+              p.eyebrow NEW TEAM MEMBER
+              h2= "Add a " + staffTitle.toLowerCase()
+
+          form.admin-form(
+            action="/salons/" + salon.id + "/barbers"
+            method="POST"
+            enctype="multipart/form-data"
+          )
+            input(type="hidden" name="platform_token" value=platformToken)
+            div.admin-field
+              label(for="full_name") Full name
+              input#full_name(
+                type="text"
+                name="full_name"
+                maxlength="120"
+                placeholder="Enter team member's name"
+                required
+              )
+
+            div.admin-field
+              label(for="speciality") Speciality
+              input#speciality(
+                type="text"
+                name="speciality"
+                maxlength="120"
+                placeholder="e.g. Skin fades, beard grooming"
+                required
+              )
+
+            div.admin-field
+              label(for="barber-email")= staffTitle + " email"
+              input#barber-email(type="email" name="email" maxlength="190" placeholder="team@example.com" autocomplete="email")
+              p.admin-muted Used when you send a confirmed appointment to this team member.
+
+            +barberServicePicker(services, [], "new", salon.id)
+
+            div.admin-field
+              label(for="bio") Biography
+              textarea#bio(
+                name="bio"
+                rows="4"
+                maxlength="3000"
+                placeholder="Tell customers about this team member's experience..."
+              )
+
+            div.admin-field
+              label(for="barber_image") Profile photo
+              input#barber_image(
+                type="file"
+                name="barber_image"
+                accept="image/jpeg,image/png,image/webp"
+              )
+              p.admin-muted JPG, PNG or WebP. Maximum 5 MB.
+
+            button.admin-primary-button(type="submit")
+              span= "Add " + staffTitle.toLowerCase()
+              span →
+
+        //- Manage existing barbers
+        section.admin-panel(data-barber-section)
+          div.admin-panel-heading
+            div
+              p.eyebrow YOUR TEAM
+              h2= staffPlural + " (" + barbers.length + ")"
+
+          if barbers.length
+            div(style="margin-bottom:18px")
+              input.booking-search-input(
+                type="search"
+                placeholder="Search team members by name or speciality..."
+                aria-label="Search team members"
+                data-section-search
+              )
+
+            div.admin-salon-list(data-barber-list)
+              each barber in barbers
+                article(
+                  data-page-item
+                  data-search-text=[barber.full_name, barber.speciality, barber.bio || ""].join(" ")
+                  style="display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.1)"
+                )
+                  if barber.profile_image
+                    img(
+                      src=barber.profile_image
+                      alt=barber.full_name
+                      width="54"
+                      height="54"
+                      loading="lazy"
+                      style="width:54px;height:54px;min-width:54px;object-fit:cover;border-radius:50%"
+                    )
+                  else
+                    div.admin-salon-avatar(
+                      style="width:54px;height:54px;min-width:54px;display:flex;align-items:center;justify-content:center"
+                    )= barber.full_name.substring(0, 1).toUpperCase()
+
+                  div(style="flex:1;min-width:120px")
+                    h3(style="margin:0 0 4px")= barber.full_name
+                    p.admin-muted(style="margin:0 0 4px")= barber.speciality
+                    p.admin-muted(style="margin:0 0 4px")= barber.email || "No email saved"
+                    p.admin-muted(style="margin:0 0 4px")= services.filter(service => barber.serviceIds.includes(Number(service.id))).map(service => service.name).join(", ") || "No bookable services selected"
+                    if barber.bio
+                      p.admin-muted(style="margin:0;font-size:13px;overflow-wrap:anywhere")= barber.bio
+
+                  div(style="display:flex;gap:8px;align-items:center")
+                    a.admin-back-link(href="/salons/availability?salon_id=" + salon.id + "&barber_id=" + barber.id) Availability
+                    button(
+                      type="button"
+                      data-edit-toggle
+                      style="padding:8px 12px;border:1px solid rgba(255,255,255,.2);border-radius:7px;background:transparent;color:inherit;cursor:pointer"
+                    ) Edit
+
+                    form(
+                      action="/salons/" + salon.id + "/barbers/" + barber.id + "/delete"
+                      method="POST"
+                      onsubmit="return confirm('Are you sure you want to delete this team member? This cannot be undone.')"
+                    )
+                      input(type="hidden" name="platform_token" value=platformToken)
+                      button(
+                        type="submit"
+                        style="padding:8px 12px;border:0;border-radius:7px;background:#b42318;color:white;cursor:pointer"
+                      ) Delete
+
+                  //- Expandable edit form
+                  div(
+                    data-edit-form
+                    hidden
+                    style="flex-basis:100%;width:100%;padding-top:12px"
+                  )
+                    form.admin-form(
+                      action="/salons/" + salon.id + "/barbers/" + barber.id + "/edit"
+                      method="POST"
+                      enctype="multipart/form-data"
+                    )
+                      input(type="hidden" name="platform_token" value=platformToken)
+                      div.admin-field
+                        label(for="name-" + barber.id) Full name
+                        input(
+                          id="name-" + barber.id
+                          type="text"
+                          name="full_name"
+                          value=barber.full_name
+                          maxlength="120"
+                          required
+                        )
+
+                      div.admin-field
+                        label(for="speciality-" + barber.id) Speciality
+                        input(
+                          id="speciality-" + barber.id
+                          type="text"
+                          name="speciality"
+                          value=barber.speciality
+                          maxlength="120"
+                          required
+                        )
+
+                      div.admin-field
+                        label(for="email-" + barber.id) Team member email
+                        input(id="email-" + barber.id type="email" name="email" value=barber.email || "" maxlength="190" autocomplete="email")
+                        p.admin-muted Confirmed appointments are sent to this address when you click Send to team member.
+
+                      +barberServicePicker(services, barber.serviceIds, "barber-" + barber.id, salon.id)
+
+                      div.admin-field
+                        label(for="bio-" + barber.id) Biography
+                        textarea(
+                          id="bio-" + barber.id
+                          name="bio"
+                          rows="3"
+                          maxlength="3000"
+                        )= barber.bio || ""
+
+                      div.admin-field
+                        label(for="image-" + barber.id) Replace profile photo
+                        input(
+                          id="image-" + barber.id
+                          type="file"
+                          name="barber_image"
+                          accept="image/jpeg,image/png,image/webp"
+                        )
+                        p.admin-muted Leave blank to keep the current photo.
+
+                      button.admin-primary-button(type="submit") Save changes
+
+            p.admin-muted(data-pagination-info style="margin-top:16px")
+
+            div(
+              data-pagination
+              style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px"
+            )
+              button(
+                type="button"
+                data-prev
+                style="padding:9px 14px;border:1px solid rgba(255,255,255,.2);border-radius:7px;background:transparent;color:inherit;cursor:pointer"
+              ) ← Previous
+
+              span.admin-muted(data-page-label) Page 1
+
+              button(
+                type="button"
+                data-next
+                style="padding:9px 14px;border:1px solid rgba(255,255,255,.2);border-radius:7px;background:transparent;color:inherit;cursor:pointer"
+              ) Next →
+
+            p.admin-muted(data-empty-search hidden) No team members match your search.
+          else
+            p.admin-muted No team members have been added yet.
+
+    script(src="/js/barber-services.js?v=1" defer)
+    script.
+      document.addEventListener("DOMContentLoaded", () => {
+        document.querySelectorAll("[data-barber-section]").forEach((section) => {
+          const search = section.querySelector("[data-section-search]");
+          const items = Array.from(section.querySelectorAll("[data-page-item]"));
+          const previous = section.querySelector("[data-prev]");
+          const next = section.querySelector("[data-next]");
+          const pageLabel = section.querySelector("[data-page-label]");
+          const paginationInfo = section.querySelector("[data-pagination-info]");
+          const pagination = section.querySelector("[data-pagination]");
+          const emptySearch = section.querySelector("[data-empty-search]");
+
+          if (!search || !items.length) return;
+
+          const pageSize = 5;
+          let currentPage = 1;
+          let filteredItems = [...items];
+
+          function render() {
+            const totalPages = Math.max(1, Math.ceil(filteredItems.length / pageSize));
+            currentPage = Math.min(currentPage, totalPages);
+
+            const start = (currentPage - 1) * pageSize;
+            const end = Math.min(start + pageSize, filteredItems.length);
+            const visibleItems = new Set(filteredItems.slice(start, end));
+
+            items.forEach((item) => {
+              item.hidden = !visibleItems.has(item);
+            });
+
+            pageLabel.textContent = `Page ${currentPage} of ${totalPages}`;
+            paginationInfo.textContent = filteredItems.length
+              ? `Showing ${start + 1}–${end} of ${filteredItems.length} team members`
+              : "Showing 0 team members";
+
+            previous.disabled = currentPage === 1;
+            next.disabled = currentPage >= totalPages;
+            pagination.hidden = filteredItems.length <= pageSize;
+            emptySearch.hidden = filteredItems.length !== 0;
+          }
+
+          search.addEventListener("input", () => {
+            const query = search.value.trim().toLowerCase();
+
+            filteredItems = items.filter((item) =>
+              (item.dataset.searchText || "").toLowerCase().includes(query)
+            );
+
+            currentPage = 1;
+            render();
+          });
+
+          previous.addEventListener("click", () => {
+            if (currentPage > 1) {
+              currentPage--;
+              render();
+            }
+          });
+
+          next.addEventListener("click", () => {
+            const totalPages = Math.ceil(filteredItems.length / pageSize);
+
+            if (currentPage < totalPages) {
+              currentPage++;
+              render();
+            }
+          });
+
+          section.querySelectorAll("[data-edit-toggle]").forEach((button) => {
+            button.addEventListener("click", () => {
+              const row = button.closest("[data-page-item]");
+              const form = row.querySelector("[data-edit-form]");
+
+              form.hidden = !form.hidden;
+              button.textContent = form.hidden ? "Edit" : "Cancel";
+            });
+          });
+
+          render();
+        });
+      });

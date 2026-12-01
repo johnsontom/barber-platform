@@ -1,0 +1,107 @@
+//- View: edit salon. Handler locations are indexed in docs/ROUTES.md.
+
+doctype html
+html(lang="en")
+  head
+    meta(charset="UTF-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1.0")
+    title= title
+    link(rel="stylesheet" href="/css/styles.css")
+
+    include partials/theme-head
+
+  body
+    main.management-page.edit-salon-page
+      header.management-header
+        div
+          p.eyebrow SALON ADMINISTRATION
+          h1 Edit your salon
+          p Update the information customers see when they discover your business.
+
+        a.button-link(href=isAdmin ? "/admin/salons" : "/salons/manage") Back to dashboard
+
+        include partials/theme-toggle
+
+      section.management-panel.edit-salon-panel
+        div.edit-section-heading
+          div
+            p.eyebrow BUSINESS PROFILE
+            h2 Salon information
+          p.edit-required-note * Required fields
+
+        form(action=formAction || "/salons/" + salon.id + "/edit" method="POST")
+          input(type="hidden" name="platform_token" value=platformToken)
+          if isAdmin
+            .edit-form-grid
+              .edit-field
+                label(for="category-slug") Business category *
+                select#category-slug(name="category_slug" required)
+                  each category in categories
+                    option(value=category.slug selected=category.slug === salon.category_slug)= category.name + (Number(category.enabled) ? "" : " (disabled)")
+              .edit-field
+                label(for="owner-id") Approved owner *
+                select#owner-id(name="owner_id" required)
+                  each owner in barbers
+                    option(value=owner.id selected=Number(owner.id) === Number(salon.owner_id))= owner.full_name + " · " + owner.email
+          div.edit-form-grid
+            div.edit-field
+              label(for="name") Salon name *
+              input#name(
+                type="text"
+                name="name"
+                value=salon.name
+                maxlength="150"
+                placeholder="e.g. Morrow & Blade"
+                required
+              )
+
+            div.edit-field
+              label(for="city") City *
+              input#city(
+                type="text"
+                name="city"
+                value=salon.city
+                maxlength="100"
+                placeholder="e.g. London"
+                required
+              )
+
+            div.edit-field.edit-field-full
+              label(for="address") Street address *
+              input#address(
+                type="text"
+                name="address"
+                value=salon.address
+                maxlength="255"
+                placeholder="Building number, street and postcode"
+                required
+              )
+
+              p.edit-field-hint Home visits use this address as the barber's departure point. Enter the full address and postcode so the journey can be verified.
+
+            div.edit-field.edit-field-full
+              label(for="description") About your salon
+              textarea#description(
+                name="description"
+                rows="6"
+                maxlength="1000"
+                placeholder="Tell customers about your salon, your style and the services you specialise in."
+              )= salon.description || ""
+              p.edit-field-hint
+                span A short introduction helps customers understand your business.
+                span#description-count 0 / 1000
+
+          div.edit-form-actions
+            a.edit-cancel-link(href=isAdmin ? "/admin/salons" : "/salons/manage") Cancel
+            button(type="submit") Save changes
+
+      script.
+        const description = document.getElementById('description');
+        const counter = document.getElementById('description-count');
+
+        function updateDescriptionCount() {
+          counter.textContent = `${description.value.length} / 1000`;
+        }
+
+        description.addEventListener('input', updateDescriptionCount);
+        updateDescriptionCount();

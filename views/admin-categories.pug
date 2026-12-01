@@ -1,0 +1,67 @@
+//- View: admin categories. Handler locations are indexed in docs/ROUTES.md.
+extends platform-layout
+
+block content
+  .portal-heading
+    div
+      p.app-eyebrow Platform settings
+      h1 Business categories
+      p.app-muted Choose which types of business customers can discover and book.
+    a.app-button.app-button-outline(href="/admin/salons") Salon records
+  if saved
+    p.app-alert.app-alert-success(role="status") Category settings saved.
+  if error
+    p.app-alert.app-alert-error(role="alert")= error
+  p.app-help Disabled categories stay hidden from public searches and profiles and cannot accept new bookings. Managers can prepare their services and team; existing appointments remain available.
+  each category in categories
+    section.app-panel
+      .app-panel-head
+        div
+          h2= category.name
+          p.app-muted= category.description
+          p.app-help #{category.salonCount} listings · #{category.staff_plural}
+        span.status-pill(class=Number(category.enabled) ? "status-confirmed" : "status-cancelled")= Number(category.enabled) ? "Enabled" : "Disabled"
+      form(method="POST" action="/admin/categories/" + category.slug + "/toggle")
+        input(type="hidden" name="platform_token" value=platformToken)
+        input(type="hidden" name="enabled" value=Number(category.enabled) ? "0" : "1")
+        button.app-button(class=Number(category.enabled) ? "app-button-outline" : "app-button-primary" type="submit")= (Number(category.enabled) ? "Disable " : "Enable ") + category.name
+      details.category-edit
+        summary Edit category details
+        form.app-form(method="POST" action="/admin/categories/" + category.slug + "/edit")
+          input(type="hidden" name="platform_token" value=platformToken)
+          .app-form-grid
+            label.app-field
+              span.app-label Category name
+              input.app-input(name="name" value=category.name maxlength="80" required)
+            label.app-field
+              span.app-label Team member title
+              input.app-input(name="staff_singular" value=category.staff_singular maxlength="60" required)
+            label.app-field
+              span.app-label Team title (plural)
+              input.app-input(name="staff_plural" value=category.staff_plural maxlength="60" required)
+            label.app-field.app-field-full
+              span.app-label Description
+              textarea.app-input(name="description" maxlength="500" rows="3")= category.description || ""
+          button.app-button.app-button-primary(type="submit") Save details
+  section.app-panel
+    h2 Add another category
+    p.app-help New categories start disabled. Add listings and services, then enable the category when you are ready.
+    form.app-form(method="POST" action="/admin/categories")
+      input(type="hidden" name="platform_token" value=platformToken)
+      .app-form-grid
+        label.app-field
+          span.app-label Category name
+          input.app-input(name="name" value=form.name || "" maxlength="80" placeholder="Beauty salons" required)
+        label.app-field
+          span.app-label Category URL name
+          input.app-input(name="slug" value=form.slug || "" maxlength="40" pattern="[a-z][a-z0-9]*(?:-[a-z0-9]+)*" placeholder="beauty" required)
+        label.app-field
+          span.app-label Team member title
+          input.app-input(name="staff_singular" value=form.staff_singular || "" maxlength="60" placeholder="Beauty therapist" required)
+        label.app-field
+          span.app-label Team title (plural)
+          input.app-input(name="staff_plural" value=form.staff_plural || "" maxlength="60" placeholder="Beauty therapists" required)
+        label.app-field.app-field-full
+          span.app-label Description
+          textarea.app-input(name="description" maxlength="500" rows="3")= form.description || ""
+      button.app-button.app-button-primary(type="submit") Add category

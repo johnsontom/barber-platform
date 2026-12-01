@@ -1,0 +1,69 @@
+//- View: admin payments. Handler locations are indexed in docs/ROUTES.md.
+extends platform-layout
+block content
+  h1 Booking fees and refunds
+  p Stripe #{mode} mode. #{ready ? "Payment provider configured." : "Stripe credentials are missing. Fees cannot be enabled yet."}
+  .platform-grid
+    each item in [{key:"collected",label:"Collected fees"},{key:"refunded",label:"Refunded fees"},{key:"pending",label:"Pending refunds"},{key:"failed",label:"Failed refunds"}]
+      section.platform-panel
+        h2= item.label
+        strong £#{(Number(summary[item.key])/100).toFixed(2)}
+  each setting in settings
+    section.platform-panel
+      h2= setting.booking_type === "home" ? "Home booking fee" : "Salon booking fee"
+      form(method="POST" action="/admin/payments/settings")
+        input(type="hidden" name="platform_token" value=platformToken)
+        input(type="hidden" name="booking_type" value=setting.booking_type)
+        input(type="hidden" name="version" value=setting.version)
+        label Collection
+          select(name="enabled")
+            option(value="0" selected=!Number(setting.enabled)) Disabled
+            option(value="1" selected=!!Number(setting.enabled)) Enabled
+        label Fee type
+          select(name="fee_mode")
+            option(value="fixed" selected=setting.fee_mode === "fixed") Fixed fee
+            option(value="percentage" selected=setting.fee_mode === "percentage") Percentage
+        label Fixed fee (£)
+          input(type="number" name="fixed_fee" min="0" max="1000" step="0.01" value=(Number(setting.fixed_pence)/100).toFixed(2) required)
+        label Percentage (%)
+          input(type="number" name="percentage" min="0" max="100" step="0.01" value=(Number(setting.percentage_basis_points)/100).toFixed(2) required)
+        button.app-button.app-button-primary(type="submit") Save settings
+      p Percentage fees use the service and travel subtotal. Non-zero fees must meet Stripe's £0.30 minimum. Existing payments keep their original fee. Live collection requires separate configuration and approval.
+  section.platform-panel
+    h2 Booking payment history
+    .platform-table-wrap
+      table.platform-table
+        thead
+          tr
+            each label in ["Appointment","Customer / salon","Fee","Payment","Refund","Actions"]
+              th(scope="col")= label
+        tbody
+          each payment in rows
+            tr
+              td
+                a(href="/appointments/"+payment.appointment_id+"/confirmation") ##{payment.appointment_id}
+                p= payment.appointment_status
+              td #{payment.customer_name} / #{payment.salon_name}
+              td £#{(Number(payment.fee_pence)/100).toFixed(2)}
+              td
+                strong= payment.status
+                p= payment.checkout_session_id || "No checkout started"
+                p= payment.payment_intent_id || ""
+              td
+                strong= payment.refund_status || "—"
+                p= payment.provider_refund_id || ""
+              td
+                if payment.refund_status === "failed"
+                  form(method="POST" action="/admin/payments/refunds/"+payment.refund_id+"/retry")
+                    input(type="hidden" name="platform_token" value=platformToken)
+                    input(name="reason" minlength="5" maxlength="1000" required placeholder="Reason for retry")
+                    button.app-button.app-button-outline(type="submit") Retry refund
+    if page > 1
+      a.app-button.app-button-outline(href="?page="+(page-1)) Previous page
+    if rows.length === 50
+      a.app-button.app-button-outline(href="?page="+(page+1)) Next page
+  if jobs.length
+    section.platform-panel
+      h2 Jobs needing attention
+      each job in jobs
+        p Job ##{job.id} · #{job.kind} · #{job.status} · #{job.failure_code} · #{job.attempts} attempts

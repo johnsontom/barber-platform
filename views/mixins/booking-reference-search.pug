@@ -1,0 +1,12 @@
+mixin bookingReferenceSearch(value = "", error = null)
+  section.booking-reference-search(aria-labelledby="booking-reference-title")
+    h2#booking-reference-title Find an appointment by reference
+    p.booking-reference-help Enter the reference to open the appointment details.
+    form.booking-reference-form(method="GET" action="/appointments/manage/find")
+      .booking-reference-field
+        label(for="booking-reference") Booking reference
+        input#booking-reference(type="search" name="reference" value=value placeholder="e.g. BP-0001 or #1" maxlength="40" autocomplete="off" required aria-describedby="booking-reference-help")
+      button.booking-reference-button(type="submit") View details
+    p#booking-reference-help.booking-reference-help Accepts BP-0001, #1 or the booking number on its own.
+    if error
+      p.booking-reference-error(role="alert")= error

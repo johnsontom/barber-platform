@@ -1,0 +1,33 @@
+//- View: platform layout. Handler locations are indexed in docs/ROUTES.md.
+doctype html
+html(lang="en")
+  head
+    meta(charset="UTF-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title= title || "Barber Finder"
+    link(rel="stylesheet" href="/css/styles.css")
+    link(rel="stylesheet" href="/css/booking.css")
+    link(rel="stylesheet" href="/css/platform.css")
+    block styles
+    include partials/theme-head
+  body.appointment-page.booking-page
+    header.app-topbar
+      .app-container.app-topbar-inner
+        a.app-brand(href="/")
+          span.app-brand-mark B.
+          span.app-brand-name Barber Finder
+        nav.platform-nav(aria-label="Account navigation")
+          a(href="/dashboard") Dashboard
+          if user && user.role === "admin"
+            a(href="/admin/categories") Business categories
+            a(href="/admin/payments") Booking fees
+            a(href="/admin/chatguard") ChatGuard
+          else if user
+            if user.role === "customer"
+              a(href="/favourites") My favourites
+            a(href="/messages") Messages
+            a(href="/chatguard/appeals") Moderation decisions
+          a(href="/privacy/chatguard") Chat privacy
+          include partials/theme-toggle
+    main.app-container.platform-main
+      block content

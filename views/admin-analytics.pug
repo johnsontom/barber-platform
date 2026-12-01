@@ -1,0 +1,640 @@
+//- View: admin analytics. Handler locations are indexed in docs/ROUTES.md.
+doctype html
+html(lang="en")
+  head
+    meta(charset="UTF-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title= title
+    link(rel="stylesheet" href="/css/styles.css")
+
+    include partials/theme-head
+
+  body.admin-body
+    aside.admin-sidebar
+      a.admin-brand(href="/dashboard")
+        span.brand-mark B.
+        span Barber Finder
+
+      include partials/theme-toggle
+      p.admin-nav-label WORKSPACE
+      a.admin-nav-link(href="/dashboard") Overview
+      a.admin-nav-link(href="/admin/categories") Business categories
+      a.admin-nav-link(href="/admin/salons") Salon Management
+      a.admin-nav-link(href="/admin/applications") Owner Applications
+      a.admin-nav-link.active(href="/admin/analytics") Platform Analytics
+      a.admin-nav-link(href="/") Go to Home
+
+      div.admin-sidebar-bottom
+        span.admin-status-dot ●
+        span Administrator
+        form(action="/logout" method="POST")
+          button.admin-logout(type="submit") Log out
+
+    main.admin-main.analytics-main
+      header.admin-topbar
+        div
+          p.eyebrow PLATFORM INSIGHTS
+          h1 Platform Analytics
+          p.admin-muted Monitor bookings, salon performance and customer feedback.
+        a.admin-back-link(href="/dashboard") ← Dashboard
+
+      //- REPORTING PERIOD
+      section.analytics-filter-panel
+        form.analytics-filter-form.admin-analytics-filter(action="/admin/analytics" method="GET")
+          div.analytics-filter-field
+            label(for="period") Reporting period
+            select#period(name="period")
+              option(value="week" selected=(period === "week")) This week
+              option(value="month" selected=(period === "month")) This month
+              option(value="year" selected=(period === "year")) This year
+              option(value="custom" selected=(period === "custom")) Custom dates
+
+          div.analytics-filter-field
+            label(for="start_date") Start date
+            input#start_date(type="date" name="start_date" value=startDate)
+
+          div.analytics-filter-field
+            label(for="end_date") End date
+            input#end_date(type="date" name="end_date" value=endDate)
+
+          button(type="submit") Apply filters
+
+        p.admin-muted Appointment metrics use the selected date range.
+
+      //- PLATFORM STATISTICS
+      section.analytics-stat-grid
+        article.analytics-stat-card
+          span.admin-stat-label TOTAL SALONS
+          strong.analytics-stat-value= salonStats.totalSalons
+          span.analytics-stat-caption All listed salons
+
+        article.analytics-stat-card
+          span.admin-stat-label REGISTERED CUSTOMERS
+          strong.analytics-stat-value= accountStats.customers
+          span.analytics-stat-caption Customer accounts
+
+        article.analytics-stat-card
+          span.admin-stat-label APPROVED OWNERS
+          strong.analytics-stat-value= accountStats.approvedOwners
+          span.analytics-stat-caption Approved salon-owner accounts
+
+        article.analytics-stat-card
+          span.admin-stat-label TOTAL BOOKINGS
+          strong.analytics-stat-value= bookingStats.totalBookings
+          span.analytics-stat-caption In selected period
+
+        article.analytics-stat-card
+          span.admin-stat-label COMPLETED BOOKINGS
+          strong.analytics-stat-value= bookingStats.completedBookings
+          span.analytics-stat-caption Marked completed
+
+        article.analytics-stat-card
+          span.admin-stat-label PENDING BOOKINGS
+          strong.analytics-stat-value= bookingStats.pendingBookings
+          span.analytics-stat-caption Awaiting a decision
+
+        article.analytics-stat-card
+          span.admin-stat-label COMPLETED BOOKING VALUE
+          strong.analytics-stat-value £#{Number(bookingStats.completedValue).toFixed(2)}
+          span.analytics-stat-caption Estimated value, not verified payments
+
+        article.analytics-stat-card
+          span.admin-stat-label AVERAGE SALON RATING
+          strong.analytics-stat-value= reviewStats.averageRating === null ? "—" : Number(reviewStats.averageRating).toFixed(1) + "/5"
+          span.analytics-stat-caption= reviewStats.reviewCount + " review(s) in selected period"
+
+      //- BOOKING TREND AND SERVICE PERFORMANCE
+      section.analytics-content-grid
+        article.admin-panel.analytics-panel
+          div.admin-panel-heading
+            div
+              p.eyebrow BOOKINGS
+              h2 Booking trend
+
+          if trend.length
+            div.analytics-month-list
+              each item in trend
+                div.analytics-month-row
+                  div.analytics-month-topline
+                    strong= item.label
+                    span= item.bookings + " booking(s)"
+                  div.analytics-bar-track
+                    div.analytics-bar(style="width:" + (item.bookings / maxTrendBookings * 100) + "%")
+                  p.analytics-month-revenue £#{Number(item.completedValue).toFixed(2)} completed value
+          else
+            p.admin-muted No bookings found for this period.
+
+        article.admin-panel.analytics-panel
+          div.admin-panel-heading
+            div
+              p.eyebrow SERVICE PERFORMANCE
+              h2 Most-booked services
+              p.admin-muted Search services and see which salons they belong to.
+
+          if popularServices.length
+            div.analytics-search-row
+              input#serviceSearch(
+                type="search"
+                placeholder="Search service, salon or city..."
+                aria-label="Search services by service name, salon or city"
+              )
+
+            div.analytics-table-wrap
+              table.analytics-table#serviceTable
+                thead
+                  tr
+                    th Service
+                    th Salon
+                    th City
+                    th Bookings
+                    th Completed value
+                tbody
+                  each service in popularServices
+                    tr
+                      td= service.name
+                      td= service.salonName
+                      td= service.city || "—"
+                      td= service.bookings
+                      td £#{Number(service.completedValue).toFixed(2)}
+          else
+            p.admin-muted No services booked during this period.
+
+      //- SALON PERFORMANCE
+      section.admin-panel.analytics-panel
+        div.admin-panel-heading
+          div
+            p.eyebrow PERFORMANCE COMPARISON
+            h2 Salon performance
+            p.admin-muted Compare booking volume, completed value and ratings across salons.
+
+        if salons.length
+          div.analytics-search-row
+            input#salonSearch(
+              type="search"
+              placeholder="Search salon, city or owner..."
+              aria-label="Search salons by name, city or owner"
+            )
+
+          div.analytics-table-wrap
+            table.analytics-table#salonTable
+              thead
+                tr
+                  th Salon
+                  th City
+                  th Owner
+                  th Bookings
+                  th Completed
+                  th Pending
+                  th Completed value
+                  th Rating
+              tbody
+                each salon in salons
+                  tr
+                    td
+                      a(href="/admin/salons/" + salon.id)= salon.name
+                    td= salon.city || "—"
+                    td= salon.owner_name || "Unassigned"
+                    td= salon.bookings
+                    td= salon.completedBookings
+                    td= salon.pendingBookings
+                    td £#{Number(salon.completedValue).toFixed(2)}
+                    td= salon.averageRating === null ? "—" : Number(salon.averageRating).toFixed(1) + "/5 (" + salon.reviewCount + ")"
+        else
+          p.admin-muted No salons have been listed yet.
+
+      //- RECENT ACTIVITY
+      section.admin-panel.analytics-panel
+        div.admin-panel-heading
+          div
+            p.eyebrow LATEST ACTIVITY
+            h2 Recent appointments
+            p.admin-muted Search appointment records across all dates by customer, email, salon, city, service, date, status or booking ID.
+
+        //- LIVE SEARCH FORM
+        form#activitySearchForm.analytics-search-row.activity-search-row(
+          action="/admin/analytics"
+          method="GET"
+        )
+          input(type="hidden" name="period" value=period)
+          input(type="hidden" name="start_date" value=startDate)
+          input(type="hidden" name="end_date" value=endDate)
+
+          input#activitySearch(
+            type="search"
+            name="activity_search"
+            value=activitySearch
+            placeholder="Start typing a customer, salon, service or booking ID..."
+            aria-label="Search all appointment activity"
+            autocomplete="off"
+          )
+
+          
+
+          a#activitySearchClear.admin-back-link(
+            href="/admin/analytics?period=" + encodeURIComponent(period) + "&start_date=" + encodeURIComponent(startDate) + "&end_date=" + encodeURIComponent(endDate)
+            style=activitySearch ? "" : "display:none"
+          ) Clear
+
+        p#activitySearchSummary.admin-muted(aria-live="polite")
+          | Showing #{recentAppointments.length} of #{activityTotal} matching appointment(s).
+
+        //- KEEP THE TABLE PRESENT EVEN WHEN THERE ARE NO RESULTS
+        //- This allows live search to populate it without reloading the page.
+        div.analytics-table-wrap
+          table.analytics-table#activityTable
+            thead
+              tr
+                th Booking ID
+                th Customer
+                th Salon
+                th Service
+                th Date
+                th Status
+                th Service price
+            tbody#activityTableBody
+              each appointment in recentAppointments
+                tr
+                  td
+                    a(href="/appointments/" + appointment.id + "/confirmation")= "BP-" + String(appointment.id).padStart(4, "0")
+                  td= appointment.customer_name || "Unknown customer"
+                  td= appointment.salon_name || "Unknown salon"
+                  td= appointment.service_name || "Unknown service"
+                  td= new Date(appointment.appointment_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })
+                  td
+                    span.analytics-status(class="status-" + appointment.status)= appointment.status
+                  td £#{Number(appointment.service_price || 0).toFixed(2)}
+
+        p#activityEmptyState.admin-muted(
+          style=recentAppointments.length ? "display:none" : ""
+        ) No appointments match this search. Try another term or clear the search.
+
+        //- LIVE PAGINATION
+        nav#activityPagination.analytics-pagination(
+          aria-label="Appointment pages"
+          style=activityPageCount > 1 ? "" : "display:none"
+        )
+          div#activityPaginationSummary.analytics-pagination-summary
+            | Page #{activityPage} of #{activityPageCount}
+
+          div#activityPaginationButtons.analytics-pagination-buttons
+            if activityPage > 1
+              button(type="button" data-page=activityPage - 1) Previous
+
+            if activityPage < activityPageCount
+              button(type="button" data-page=activityPage + 1) Next
+
+      p.analytics-disclaimer
+        | Completed-booking value uses saved booking prices and travel fees where available; older bookings use current service prices. Payments received are not tracked. Account totals are current totals; booking and review metrics use the selected reporting period.
+
+    //- CLIENT-SIDE SEARCH AND PAGINATION FOR SERVICE AND SALON TABLES
+    script.
+      document.addEventListener("DOMContentLoaded", function () {
+        function setupSearchAndPagination(inputId, tableId, options) {
+          const input = document.getElementById(inputId);
+          const table = document.getElementById(tableId);
+
+          if (!input || !table) return;
+
+          const tbody = table.querySelector("tbody");
+          if (!tbody) return;
+
+          const allRows = Array.from(tbody.querySelectorAll("tr"));
+          const pageSize = options.pageSize || 10;
+          let currentPage = 1;
+
+          const wrapper = table.closest(".analytics-table-wrap");
+          if (!wrapper) return;
+
+          const controls = document.createElement("div");
+          controls.className = "analytics-pagination";
+          controls.setAttribute("aria-label", "Table pagination");
+          wrapper.after(controls);
+
+          function render() {
+            const query = input.value.trim().toLowerCase();
+
+            const matchingRows = allRows.filter(function (row) {
+              return row.textContent.toLowerCase().includes(query);
+            });
+
+            const pageCount = Math.max(
+              1,
+              Math.ceil(matchingRows.length / pageSize)
+            );
+
+            if (currentPage > pageCount) currentPage = pageCount;
+
+            const startIndex = (currentPage - 1) * pageSize;
+            const visibleRows = new Set(
+              matchingRows.slice(startIndex, startIndex + pageSize)
+            );
+
+            allRows.forEach(function (row) {
+              row.hidden = !visibleRows.has(row);
+            });
+
+            controls.replaceChildren();
+
+            const summary = document.createElement("span");
+            summary.className = "analytics-pagination-summary";
+
+            if (matchingRows.length === 0) {
+              summary.textContent = "No matching records";
+            } else {
+              summary.textContent =
+                "Showing " + (startIndex + 1) + "–" +
+                Math.min(startIndex + pageSize, matchingRows.length) +
+                " of " + matchingRows.length;
+            }
+
+            controls.appendChild(summary);
+
+            const buttons = document.createElement("div");
+            buttons.className = "analytics-pagination-buttons";
+
+            function addButton(label, page, disabled, active) {
+              const button = document.createElement("button");
+              button.type = "button";
+              button.textContent = label;
+              button.disabled = disabled;
+
+              if (active) button.classList.add("active");
+
+              button.addEventListener("click", function () {
+                currentPage = page;
+                render();
+              });
+
+              buttons.appendChild(button);
+            }
+
+            addButton("Previous", currentPage - 1, currentPage === 1, false);
+
+            for (let page = 1; page <= pageCount; page++) {
+              addButton(
+                String(page),
+                page,
+                false,
+                page === currentPage
+              );
+            }
+
+            addButton(
+              "Next",
+              currentPage + 1,
+              currentPage === pageCount,
+              false
+            );
+
+            controls.appendChild(buttons);
+          }
+
+          input.addEventListener("input", function () {
+            currentPage = 1;
+            render();
+          });
+
+          render();
+        }
+
+        setupSearchAndPagination("serviceSearch", "serviceTable", {
+          pageSize: 5
+        });
+
+        setupSearchAndPagination("salonSearch", "salonTable", {
+          pageSize: 10
+        });
+
+        //- LIVE DATABASE SEARCH FOR RECENT APPOINTMENTS
+        const activityForm = document.getElementById("activitySearchForm");
+        const activityInput = document.getElementById("activitySearch");
+        const activityButton = document.getElementById("activitySearchButton");
+        const activityClear = document.getElementById("activitySearchClear");
+        const activityBody = document.getElementById("activityTableBody");
+        const activitySummary = document.getElementById("activitySearchSummary");
+        const activityEmpty = document.getElementById("activityEmptyState");
+        const activityPagination = document.getElementById("activityPagination");
+        const activityPaginationSummary = document.getElementById("activityPaginationSummary");
+        const activityPaginationButtons = document.getElementById("activityPaginationButtons");
+
+        if (
+          activityForm &&
+          activityInput &&
+          activityBody &&
+          activitySummary &&
+          activityEmpty &&
+          activityPagination &&
+          activityPaginationSummary &&
+          activityPaginationButtons
+        ) {
+          let searchTimer;
+          let controller = null;
+          let requestNumber = 0;
+          let currentPage = 1;
+          let currentPageCount = 1;
+
+          function addCell(row, value) {
+            const cell = document.createElement("td");
+            cell.textContent = value == null ? "" : String(value);
+            row.appendChild(cell);
+            return cell;
+          }
+
+          function formatDate(value) {
+            const date = new Date(value);
+
+            if (Number.isNaN(date.getTime())) {
+              return "Unknown date";
+            }
+
+            return date.toLocaleString("en-GB", {
+              dateStyle: "medium",
+              timeStyle: "short"
+            });
+          }
+
+          function renderAppointments(data) {
+            activityBody.replaceChildren();
+
+            data.appointments.forEach(function (appointment) {
+              const row = document.createElement("tr");
+
+              const referenceCell = document.createElement("td");
+              const referenceLink = document.createElement("a");
+              referenceLink.href = "/appointments/" + Number(appointment.id) + "/confirmation";
+              referenceLink.textContent = "BP-" + String(appointment.id).padStart(4, "0");
+              referenceCell.appendChild(referenceLink);
+              row.appendChild(referenceCell);
+              addCell(row, appointment.customer_name || "Unknown customer");
+              addCell(row, appointment.salon_name || "Unknown salon");
+              addCell(row, appointment.service_name || "Unknown service");
+              addCell(row, formatDate(appointment.appointment_at));
+
+              const statusCell = document.createElement("td");
+              const status = document.createElement("span");
+
+              status.className =
+                "analytics-status status-" + appointment.status;
+              status.textContent = appointment.status || "Unknown";
+
+              statusCell.appendChild(status);
+              row.appendChild(statusCell);
+
+              addCell(
+                row,
+                "£" + Number(appointment.service_price || 0).toFixed(2)
+              );
+
+              activityBody.appendChild(row);
+            });
+
+            activitySummary.textContent =
+              "Showing " + data.appointments.length +
+              " of " + data.total + " matching appointment(s).";
+
+            activityEmpty.style.display =
+              data.appointments.length > 0 ? "none" : "";
+
+            currentPage = data.page;
+            currentPageCount = data.pageCount;
+
+            activityPagination.style.display =
+              currentPageCount > 1 ? "" : "none";
+
+            activityPaginationSummary.textContent =
+              "Page " + currentPage + " of " + currentPageCount;
+
+            activityPaginationButtons.replaceChildren();
+
+            function addPageButton(label, page) {
+              const button = document.createElement("button");
+
+              button.type = "button";
+              button.textContent = label;
+              button.dataset.page = String(page);
+
+              activityPaginationButtons.appendChild(button);
+            }
+
+            if (currentPage > 1) {
+              addPageButton("Previous", currentPage - 1);
+            }
+
+            if (currentPage < currentPageCount) {
+              addPageButton("Next", currentPage + 1);
+            }
+          }
+
+          async function searchAppointments(page = 1) {
+            if (controller) {
+              controller.abort();
+            }
+
+            controller = new AbortController();
+
+            const thisRequest = ++requestNumber;
+            const params = new URLSearchParams(
+              new FormData(activityForm)
+            );
+
+            params.set("live", "1");
+            params.set("activity_page", String(page));
+
+            activitySummary.textContent = "Searching appointments…";
+
+            if (activityButton) {
+              activityButton.disabled = true;
+              activityButton.textContent = "Searching...";
+            }
+
+            try {
+              const response = await fetch(
+                activityForm.action + "?" + params.toString(),
+                {
+                  method: "GET",
+                  headers: {
+                    Accept: "application/json"
+                  },
+                  signal: controller.signal
+                }
+              );
+
+              if (!response.ok) {
+                throw new Error(
+                  "Search request failed: " + response.status
+                );
+              }
+
+              const data = await response.json();
+
+              // Ignore an older response if a newer search has started.
+              if (thisRequest !== requestNumber) return;
+
+              renderAppointments(data);
+            } catch (error) {
+              if (error.name === "AbortError") return;
+
+              console.error("Live appointment search error:", error);
+
+              activitySummary.textContent =
+                "Unable to search appointments. Please try again.";
+            } finally {
+              if (thisRequest === requestNumber && activityButton) {
+                activityButton.disabled = false;
+                activityButton.textContent = "Search";
+              }
+            }
+          }
+
+          // Search automatically as the user types.
+          activityInput.addEventListener("input", function () {
+            clearTimeout(searchTimer);
+
+            if (activityClear) {
+              activityClear.style.display =
+                activityInput.value.trim() ? "" : "none";
+            }
+
+            searchTimer = setTimeout(function () {
+              searchAppointments(1);
+            }, 250);
+          });
+
+          // Submitting the form also searches without a page reload.
+          activityForm.addEventListener("submit", function (event) {
+            event.preventDefault();
+            clearTimeout(searchTimer);
+            searchAppointments(1);
+          });
+
+          // Clear the search without reloading the page.
+          if (activityClear) {
+            activityClear.addEventListener("click", function (event) {
+              event.preventDefault();
+
+              clearTimeout(searchTimer);
+              activityInput.value = "";
+              activityClear.style.display = "none";
+
+              searchAppointments(1);
+            });
+          }
+
+          // Navigate between server-side result pages.
+          activityPaginationButtons.addEventListener("click", function (event) {
+            const button = event.target.closest("button[data-page]");
+
+            if (!button || button.disabled) return;
+
+            const page = Number(button.dataset.page);
+
+            if (
+              Number.isInteger(page) &&
+              page >= 1 &&
+              page <= currentPageCount
+            ) {
+              searchAppointments(page);
+            }
+          });
+        }
+      });
