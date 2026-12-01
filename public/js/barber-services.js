@@ -1,4 +1,6 @@
 "use strict";
+
+/** @file Search treatment choices and preserve each staff member's selected services. */
 (() => {
   document.querySelectorAll("[data-service-picker]").forEach(picker => {
     const search = picker.querySelector("[data-service-search]");
@@ -13,7 +15,9 @@
     picker.querySelector("[data-service-tools]").hidden = false;
     function update() {
       const query = search.value.trim().toLocaleLowerCase("en-GB");
-      options.forEach(option => { option.hidden = !option.dataset.serviceName.toLocaleLowerCase("en-GB").includes(query); });
+      options.forEach(option => {
+        option.hidden = !option.dataset.serviceName.toLocaleLowerCase("en-GB").includes(query);
+      });
       const visible = options.filter(option => !option.hidden).length;
       const selected = checkboxes.filter(checkbox => checkbox.checked).length;
       count.textContent = `${selected} of ${options.length} services selected${query ? ` · ${visible} shown` : ""}`;
@@ -21,7 +25,9 @@
       select.disabled = clear.disabled = visible === 0;
     }
     function selectVisible(checked) {
-      options.forEach((option, index) => { if (!option.hidden) checkboxes[index].checked = checked; });
+      options.forEach((option, index) => {
+        if (!option.hidden) checkboxes[index].checked = checked;
+      });
       update();
     }
     search.addEventListener("input", update);

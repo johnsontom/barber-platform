@@ -1,4 +1,6 @@
 "use strict";
+
+/** @file Refresh booking eligibility and times; handle home-address lookup and quote review. */
 (() => {
   const filter = document.getElementById("booking-filter");
   const service = document.getElementById("booking-service");
@@ -27,9 +29,7 @@
     barber.value = eligible.some(person => String(person.id) === previous) ? previous : eligible.length === 1 ? String(eligible[0].id) : "";
     barber.disabled = !service.value || !eligible.length;
     showTimes.disabled = !service.value || !eligible.length;
-    help.textContent = !service.value ? "Choose a treatment to see the team members who offer it."
-      : eligible.length ? "Only team members who offer this treatment are shown."
-      : "No team members currently offer this treatment. Choose another treatment or contact the salon.";
+    help.textContent = !service.value ? "Choose a treatment to see the team members who offer it." : eligible.length ? "Only team members who offer this treatment are shown." : "No team members currently offer this treatment. Choose another treatment or contact the salon.";
   }
   service.addEventListener("change", updateBarbers);
   filter.addEventListener("change", () => {
@@ -60,20 +60,22 @@
   let locationRevision = 0;
   let expires = null;
   const selected = () => radios.find(radio => radio.checked);
-
   function pageAllowsLocation() {
     try {
       const policy = document.permissionsPolicy || document.featurePolicy;
       return typeof policy?.allowsFeature === "function" ? policy.allowsFeature("geolocation") : null;
-    } catch { return null; }
+    } catch {
+      return null;
+    }
   }
-
   async function browserLocationFailure(error) {
     let permission = "unavailable";
     try {
-      const result = await navigator.permissions?.query({ name: "geolocation" });
+      const result = await navigator.permissions?.query({
+        name: "geolocation"
+      });
       if (["granted", "denied", "prompt"].includes(result?.state)) permission = result.state;
-    } catch { /* Some browsers do not expose the Permissions API. */ }
+    } catch {/* Some browsers do not expose the Permissions API. */}
     const origin = window.location?.origin || "this page";
     const policy = pageAllowsLocation();
     const reason = typeof error?.message === "string" ? error.message.replace(/\s+/g, " ").slice(0, 240) : "No browser reason supplied.";
@@ -92,12 +94,19 @@
       };
       message = messages[error?.code] || "Your browser could not provide your location. Enter your address manually.";
     }
-    const permissionLabel = { granted: "allowed", denied: "blocked", prompt: "ask", unavailable: "unavailable" }[permission];
+    const permissionLabel = {
+      granted: "allowed",
+      denied: "blocked",
+      prompt: "ask",
+      unavailable: "unavailable"
+    }[permission];
     const policyLabel = policy === null ? "unavailable" : policy ? "allowed" : "blocked";
     const embedded = window.top && window.top !== window;
-    return { message, details: `Page: ${origin}. Location permission: ${permissionLabel}. Page access: ${policyLabel}. Opened in: ${embedded ? "embedded frame" : "browser tab"}. Browser reason: ${reason}` };
+    return {
+      message,
+      details: `Page: ${origin}. Location permission: ${permissionLabel}. Page access: ${policyLabel}. Opened in: ${embedded ? "embedded frame" : "browser tab"}. Browser reason: ${reason}`
+    };
   }
-
   function invalidate() {
     revision++;
     clearTimeout(expires);
@@ -106,7 +115,7 @@
       quotePanel.hidden = true;
       status.textContent = "Check your address and selected arrival time to see the full price.";
     }
-    submit.disabled = !selected() || (home && !quoteId.value);
+    submit.disabled = !selected() || home && !quoteId.value;
     summary.textContent = selected() ? `Selected ${selected().dataset.time}${home ? " arrival at your home" : ""}.` : "Choose a time above to continue.";
   }
   radios.forEach(radio => radio.addEventListener("change", invalidate));
@@ -118,7 +127,6 @@
     invalidate();
   });
   invalidate();
-
   if (home && useLocation) useLocation.hidden = false;
   useLocation?.addEventListener("click", async () => {
     if (useLocation.disabled) return;
@@ -126,9 +134,7 @@
     if (locationHelp) locationHelp.hidden = true;
     if (locationDetails) locationDetails.hidden = true;
     if (!navigator.geolocation || !window.isSecureContext) {
-      locationStatus.textContent = !window.isSecureContext
-        ? "Location is available on HTTPS or localhost. Enter your address manually."
-        : "Your browser does not support location. Enter your address manually.";
+      locationStatus.textContent = !window.isSecureContext ? "Location is available on HTTPS or localhost. Enter your address manually." : "Your browser does not support location. Enter your address manually.";
       return;
     }
     const requestedLocationRevision = ++locationRevision;
@@ -140,22 +146,38 @@
     let findingPosition = true;
     try {
       if (pageAllowsLocation() === false) {
-        throw { code: 1, message: "Geolocation is blocked by this page's permissions policy." };
+        throw {
+          code: 1,
+          message: "Geolocation is blocked by this page's permissions policy."
+        };
       }
       const position = await new Promise((resolve, reject) => {
         // Match the working homepage request. Desktop browsers can provide a
         // standard position even when a fresh high-accuracy fix is unavailable.
-        navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: false,
+          timeout: 10000,
+          maximumAge: 60000
+        });
       });
       findingPosition = false;
       if (requestedLocationRevision !== locationRevision) return;
       locationStatus.textContent = "Finding the street address for your location...";
       const data = new FormData(form);
       const response = await fetch("/booking/home-location", {
-        method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ booking_token: data.get("booking_token"), salon_id: data.get("salon_id"),
-          service_id: data.get("service_id"), barber_id: data.get("barber_id"),
-          latitude: position.coords.latitude, longitude: position.coords.longitude }),
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          booking_token: data.get("booking_token"),
+          salon_id: data.get("salon_id"),
+          service_id: data.get("service_id"),
+          barber_id: data.get("barber_id"),
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude
+        }),
         signal: AbortSignal.timeout(15000)
       });
       if (response.redirected) throw new Error("Your session has expired. Sign in again to continue.");
@@ -168,7 +190,9 @@
       address.value = result.address;
       invalidate();
       locationStatus.textContent = "Location found. Check this is your home address and add any flat or house details before checking the price.";
-      address.focus({ preventScroll: true });
+      address.focus({
+        preventScroll: true
+      });
     } catch (error) {
       if (requestedLocationRevision !== locationRevision) return;
       if (findingPosition) {
@@ -184,9 +208,7 @@
           locationHelp.open = true;
         }
       } else {
-        locationStatus.textContent = error.name === "TimeoutError"
-          ? "Finding your address took too long. Try again, or enter your address manually."
-          : error.message || "We could not find your address. Enter it manually.";
+        locationStatus.textContent = error.name === "TimeoutError" ? "Finding your address took too long. Try again, or enter your address manually." : error.message || "We could not find your address. Enter it manually.";
       }
     } finally {
       useLocation.disabled = false;
@@ -194,9 +216,11 @@
       check.disabled = false;
     }
   });
-
   check?.addEventListener("click", async () => {
-    if (!selected()) { status.textContent = "Choose an arrival time first."; return; }
+    if (!selected()) {
+      status.textContent = "Choose an arrival time first.";
+      return;
+    }
     if (!address.reportValidity()) return;
     invalidate();
     const requestedRevision = revision;
@@ -208,27 +232,47 @@
     try {
       const data = new FormData(form);
       const response = await fetch("/booking/home-quote", {
-        method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(Object.fromEntries(data)), signal: AbortSignal.timeout(60000)
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(Object.fromEntries(data)),
+        signal: AbortSignal.timeout(60000)
       });
       if (response.redirected) throw new Error("Your session has expired. Sign in again to continue.");
       const quote = await response.json();
       if (requestedRevision !== revision) return;
       if (!response.ok) throw new Error(quote.error || "Unable to verify this arrival time.");
-      const values = { ...quote, servicePrice: `£${quote.servicePrice}`, travelFee: `£${quote.travelFee}`,
-        platformFee: `£${quote.platformFee || "0.00"}`, grandTotal: `£${quote.grandTotal || quote.total}`, payNow: `£${quote.payNow || "0.00"}`, salonPayable: `£${quote.salonPayable || quote.total}`,
-        total: `£${quote.total}`, outbound: `${quote.outboundMiles} miles · ${quote.outboundMinutes} min`,
+      const values = {
+        ...quote,
+        servicePrice: `£${quote.servicePrice}`,
+        travelFee: `£${quote.travelFee}`,
+        platformFee: `£${quote.platformFee || "0.00"}`,
+        grandTotal: `£${quote.grandTotal || quote.total}`,
+        payNow: `£${quote.payNow || "0.00"}`,
+        salonPayable: `£${quote.salonPayable || quote.total}`,
+        total: `£${quote.total}`,
+        outbound: `${quote.outboundMiles} miles · ${quote.outboundMinutes} min`,
         returnJourney: `${quote.returnMiles} miles · ${quote.returnMinutes} min`,
-        roundTripMiles: `${quote.roundTripMiles} miles`, serviceMinutes: `${quote.serviceMinutes} min`, setupMinutes: `${quote.setupMinutes} min`,
-        reserved: `${quote.reservedFrom} – ${quote.reservedUntil}` };
+        roundTripMiles: `${quote.roundTripMiles} miles`,
+        serviceMinutes: `${quote.serviceMinutes} min`,
+        setupMinutes: `${quote.setupMinutes} min`,
+        reserved: `${quote.reservedFrom} – ${quote.reservedUntil}`
+      };
       document.getElementById("quoted-address").textContent = quote.address;
-      quotePanel.querySelectorAll("[data-quote-field]").forEach(field => { field.textContent = values[field.dataset.quoteField]; });
+      quotePanel.querySelectorAll("[data-quote-field]").forEach(field => {
+        field.textContent = values[field.dataset.quoteField];
+      });
       quoteId.value = quote.quoteId;
-      if (quote.feeSignature) document.getElementById("fee-signature").value=quote.feeSignature;
+      if (quote.feeSignature) document.getElementById("fee-signature").value = quote.feeSignature;
       quotePanel.hidden = false;
       submit.disabled = false;
       status.textContent = "This arrival is available. Review the price and address, then send your request.";
-      expires = setTimeout(() => { invalidate(); status.textContent = "This quote has expired. Check the arrival and price again."; }, 10 * 60 * 1000);
+      expires = setTimeout(() => {
+        invalidate();
+        status.textContent = "This quote has expired. Check the arrival and price again.";
+      }, 10 * 60 * 1000);
     } catch (error) {
       if (requestedRevision === revision) status.textContent = error.name === "TimeoutError" ? "The journey check took too long. Try again." : error.message;
     } finally {
@@ -239,9 +283,16 @@
     }
   });
   form.addEventListener("submit", event => {
-    if (home && !quoteId.value) { event.preventDefault(); status.textContent = "Check the arrival and price before submitting."; return; }
+    if (home && !quoteId.value) {
+      event.preventDefault();
+      status.textContent = "Check the arrival and price before submitting.";
+      return;
+    }
     submit.disabled = true;
     submit.textContent = "Sending request…";
   });
-  window.addEventListener("pageshow", () => { submit.textContent = readyLabel; invalidate(); });
+  window.addEventListener("pageshow", () => {
+    submit.textContent = readyLabel;
+    invalidate();
+  });
 })();
