@@ -1,0 +1,603 @@
+{
+  "users": {
+    "model": "User",
+    "file": "models/users/user.js",
+    "columns": [
+      "id",
+      "full_name",
+      "email",
+      "password_hash",
+      "password_version",
+      "role",
+      "approval_status",
+      "email_verification_required",
+      "email_verified_at",
+      "created_at"
+    ],
+    "primaryKey": [
+      "id"
+    ]
+  },
+  "password_reset_tokens": {
+    "model": "PasswordResetToken",
+    "file": "models/users/password-reset-token.js",
+    "columns": [
+      "user_id",
+      "token_hash",
+      "issued_at",
+      "expires_at",
+      "used_at"
+    ],
+    "primaryKey": [
+      "user_id"
+    ]
+  },
+  "email_verification_tokens": {
+    "model": "EmailVerificationToken",
+    "file": "models/users/email-verification-token.js",
+    "columns": [
+      "user_id",
+      "token_hash",
+      "issued_at",
+      "expires_at",
+      "used_at"
+    ],
+    "primaryKey": [
+      "user_id"
+    ]
+  },
+  "service_categories": {
+    "model": "ServiceCategory",
+    "file": "models/salons/service-category.js",
+    "columns": [
+      "slug",
+      "name",
+      "staff_singular",
+      "staff_plural",
+      "description",
+      "enabled",
+      "sort_order",
+      "created_at"
+    ],
+    "primaryKey": [
+      "slug"
+    ]
+  },
+  "salons": {
+    "model": "Salon",
+    "file": "models/salons/salon.js",
+    "columns": [
+      "id",
+      "owner_id",
+      "category_slug",
+      "name",
+      "address",
+      "city",
+      "description",
+      "latitude",
+      "longitude",
+      "home_service_settings",
+      "cover_image",
+      "status",
+      "created_at"
+    ],
+    "primaryKey": [
+      "id"
+    ]
+  },
+  "salon_barbers": {
+    "model": "Barber",
+    "file": "models/salons/barber.js",
+    "columns": [
+      "id",
+      "salon_id",
+      "full_name",
+      "speciality",
+      "email",
+      "bio",
+      "profile_image",
+      "created_at"
+    ],
+    "primaryKey": [
+      "id"
+    ]
+  },
+  "services": {
+    "model": "Service",
+    "file": "models/salons/service.js",
+    "columns": [
+      "id",
+      "salon_id",
+      "name",
+      "description",
+      "price",
+      "duration_minutes",
+      "image_url",
+      "created_at"
+    ],
+    "primaryKey": [
+      "id"
+    ]
+  },
+  "salon_barber_services": {
+    "model": "BarberService",
+    "file": "models/salons/barber-service.js",
+    "columns": [
+      "salon_id",
+      "barber_id",
+      "service_id"
+    ],
+    "primaryKey": [
+      "barber_id",
+      "service_id"
+    ]
+  },
+  "barber_weekly_availability": {
+    "model": "WeeklyAvailability",
+    "file": "models/availability/weekly-availability.js",
+    "columns": [
+      "barber_id",
+      "weekday",
+      "is_working",
+      "start_time",
+      "end_time"
+    ],
+    "primaryKey": [
+      "barber_id",
+      "weekday"
+    ]
+  },
+  "barber_availability_dates": {
+    "model": "DateAvailability",
+    "file": "models/availability/date-availability.js",
+    "columns": [
+      "barber_id",
+      "availability_date",
+      "is_working",
+      "start_time",
+      "end_time"
+    ],
+    "primaryKey": [
+      "barber_id",
+      "availability_date"
+    ]
+  },
+  "appointments": {
+    "model": "Appointment",
+    "file": "models/bookings/appointment.js",
+    "columns": [
+      "id",
+      "customer_id",
+      "salon_id",
+      "service_id",
+      "barber_id",
+      "appointment_at",
+      "status",
+      "barber_email_sent_at",
+      "barber_email_recipient",
+      "notes",
+      "created_at"
+    ],
+    "primaryKey": [
+      "id"
+    ]
+  },
+  "conversations": {
+    "model": "Conversation",
+    "file": "models/messaging/conversation.js",
+    "columns": [
+      "id",
+      "salon_id",
+      "customer_id",
+      "created_at",
+      "updated_at"
+    ],
+    "primaryKey": [
+      "id"
+    ]
+  },
+  "messages": {
+    "model": "Message",
+    "file": "models/messaging/message.js",
+    "columns": [
+      "id",
+      "conversation_id",
+      "sender_id",
+      "body",
+      "created_at",
+      "read_at"
+    ],
+    "primaryKey": [
+      "id"
+    ]
+  },
+  "salon_images": {
+    "model": "SalonImage",
+    "file": "models/salons/salon-image.js",
+    "columns": [
+      "id",
+      "salon_id",
+      "image_url",
+      "created_at"
+    ],
+    "primaryKey": [
+      "id"
+    ]
+  },
+  "reviews": {
+    "model": "SalonReview",
+    "file": "models/reviews/salon-review.js",
+    "columns": [
+      "id",
+      "customer_id",
+      "salon_id",
+      "rating",
+      "comment",
+      "created_at"
+    ],
+    "primaryKey": [
+      "id"
+    ]
+  },
+  "barber_reviews": {
+    "model": "BarberReview",
+    "file": "models/reviews/barber-review.js",
+    "columns": [
+      "id",
+      "barber_id",
+      "customer_id",
+      "rating",
+      "comment",
+      "created_at"
+    ],
+    "primaryKey": [
+      "id"
+    ]
+  },
+  "appointment_quotes": {
+    "model": "BookingQuote",
+    "file": "models/bookings/booking-quote.js",
+    "columns": [
+      "appointment_id",
+      "booking_token_hash",
+      "booking_type",
+      "service_address",
+      "service_price",
+      "service_duration_minutes",
+      "outbound_distance_meters",
+      "outbound_duration_minutes",
+      "return_distance_meters",
+      "return_duration_minutes",
+      "round_trip_distance_meters",
+      "travel_fee",
+      "quoted_total",
+      "estimated_departure_at",
+      "estimated_completion_at",
+      "estimated_return_at",
+      "reserved_start",
+      "reserved_end",
+      "quoted_at",
+      "quote_version"
+    ],
+    "primaryKey": [
+      "appointment_id"
+    ]
+  },
+  "forum_posts": {
+    "model": "ForumPost",
+    "file": "models/community/forum-post.js",
+    "columns": [
+      "id",
+      "author_id",
+      "category",
+      "salon_id",
+      "title",
+      "body",
+      "created_at",
+      "updated_at"
+    ],
+    "primaryKey": [
+      "id"
+    ]
+  },
+  "forum_comments": {
+    "model": "ForumComment",
+    "file": "models/community/forum-comment.js",
+    "columns": [
+      "id",
+      "post_id",
+      "author_id",
+      "body",
+      "created_at"
+    ],
+    "primaryKey": [
+      "id"
+    ]
+  },
+  "forum_post_likes": {
+    "model": "ForumPostLike",
+    "file": "models/community/forum-post-like.js",
+    "columns": [
+      "post_id",
+      "user_id"
+    ],
+    "primaryKey": [
+      "post_id",
+      "user_id"
+    ]
+  },
+  "forum_comment_likes": {
+    "model": "ForumCommentLike",
+    "file": "models/community/forum-comment-like.js",
+    "columns": [
+      "comment_id",
+      "user_id"
+    ],
+    "primaryKey": [
+      "comment_id",
+      "user_id"
+    ]
+  },
+  "barber_home_weekly_availability": {
+    "model": "HomeWeeklyAvailability",
+    "file": "models/availability/home-weekly-availability.js",
+    "columns": [
+      "barber_id",
+      "weekday",
+      "is_working",
+      "start_time",
+      "end_time"
+    ],
+    "primaryKey": [
+      "barber_id",
+      "weekday"
+    ]
+  },
+  "barber_home_availability_dates": {
+    "model": "HomeDateAvailability",
+    "file": "models/availability/home-date-availability.js",
+    "columns": [
+      "barber_id",
+      "availability_date",
+      "is_working",
+      "start_time",
+      "end_time"
+    ],
+    "primaryKey": [
+      "barber_id",
+      "availability_date"
+    ]
+  },
+  "platform_fee_settings": {
+    "model": "PlatformFeeSetting",
+    "file": "models/payments/platform-fee-setting.js",
+    "columns": [
+      "booking_type",
+      "enabled",
+      "fee_mode",
+      "fixed_pence",
+      "percentage_basis_points",
+      "version",
+      "updated_by",
+      "updated_at"
+    ],
+    "primaryKey": [
+      "booking_type"
+    ]
+  },
+  "booking_payments": {
+    "model": "BookingPayment",
+    "file": "models/payments/booking-payment.js",
+    "columns": [
+      "id",
+      "appointment_id",
+      "customer_id",
+      "booking_type",
+      "fee_pence",
+      "currency",
+      "settings_version",
+      "status",
+      "checkout_session_id",
+      "payment_intent_id",
+      "hold_expires_at",
+      "paid_at",
+      "failure_code",
+      "created_at",
+      "updated_at"
+    ],
+    "primaryKey": [
+      "id"
+    ]
+  },
+  "booking_refunds": {
+    "model": "BookingRefund",
+    "file": "models/payments/booking-refund.js",
+    "columns": [
+      "id",
+      "payment_id",
+      "status",
+      "refund_pence",
+      "attempt_number",
+      "provider_refund_id",
+      "failure_code",
+      "requested_at",
+      "refunded_at",
+      "updated_at"
+    ],
+    "primaryKey": [
+      "id"
+    ]
+  },
+  "booking_refund_attempts": {
+    "model": "RefundAttempt",
+    "file": "models/payments/refund-attempt.js",
+    "columns": [
+      "refund_id",
+      "attempt_number",
+      "provider_refund_id",
+      "status",
+      "failure_code",
+      "created_at"
+    ],
+    "primaryKey": [
+      "refund_id",
+      "attempt_number"
+    ]
+  },
+  "payment_webhook_events": {
+    "model": "PaymentWebhookEvent",
+    "file": "models/payments/payment-webhook-event.js",
+    "columns": [
+      "provider_event_id",
+      "event_type",
+      "processed_at"
+    ],
+    "primaryKey": [
+      "provider_event_id"
+    ]
+  },
+  "platform_jobs": {
+    "model": "PlatformJob",
+    "file": "models/platform/platform-job.js",
+    "columns": [
+      "id",
+      "job_key",
+      "kind",
+      "payload",
+      "status",
+      "attempts",
+      "run_after",
+      "lease_until",
+      "lease_token",
+      "failure_code",
+      "created_at"
+    ],
+    "primaryKey": [
+      "id"
+    ]
+  },
+  "admin_audit_logs": {
+    "model": "AdminAuditLog",
+    "file": "models/platform/admin-audit-log.js",
+    "columns": [
+      "id",
+      "actor_id",
+      "action",
+      "entity_type",
+      "entity_id",
+      "reason",
+      "created_at"
+    ],
+    "primaryKey": [
+      "id"
+    ]
+  },
+  "platform_notifications": {
+    "model": "PlatformNotification",
+    "file": "models/notifications/platform-notification.js",
+    "columns": [
+      "id",
+      "notice_key",
+      "user_id",
+      "appointment_id",
+      "body",
+      "created_at"
+    ],
+    "primaryKey": [
+      "id"
+    ]
+  },
+  "chat_moderation_logs": {
+    "model": "ModerationIncident",
+    "file": "models/messaging/moderation-incident.js",
+    "columns": [
+      "id",
+      "conversation_id",
+      "user_id",
+      "request_hash",
+      "message_body",
+      "categories",
+      "level",
+      "blocked",
+      "review_status",
+      "appeal_text",
+      "appealed_at",
+      "created_at"
+    ],
+    "primaryKey": [
+      "id"
+    ]
+  },
+  "user_restrictions": {
+    "model": "UserRestriction",
+    "file": "models/users/user-restriction.js",
+    "columns": [
+      "id",
+      "user_id",
+      "scope",
+      "reason",
+      "created_by",
+      "expires_at",
+      "revoked_at",
+      "created_at"
+    ],
+    "primaryKey": [
+      "id"
+    ]
+  },
+  "chat_message_requests": {
+    "model": "ChatMessageRequest",
+    "file": "models/messaging/chat-message-request.js",
+    "columns": [
+      "user_id",
+      "request_hash",
+      "message_id",
+      "created_at"
+    ],
+    "primaryKey": [
+      "user_id",
+      "request_hash"
+    ]
+  },
+  "appointment_events": {
+    "model": "AppointmentEvent",
+    "file": "models/notifications/appointment-event.js",
+    "columns": [
+      "id",
+      "appointment_id",
+      "kind",
+      "previous_status",
+      "status",
+      "created_at"
+    ],
+    "primaryKey": [
+      "id"
+    ]
+  },
+  "appointment_notification_reads": {
+    "model": "AppointmentNotificationRead",
+    "file": "models/notifications/appointment-notification-read.js",
+    "columns": [
+      "user_id",
+      "appointment_id",
+      "last_event_id"
+    ],
+    "primaryKey": [
+      "user_id",
+      "appointment_id"
+    ]
+  },
+  "favourite_salons": {
+    "model": "FavouriteSalon",
+    "file": "models/salons/favourite-salon.js",
+    "columns": [
+      "customer_id",
+      "salon_id",
+      "created_at"
+    ],
+    "primaryKey": [
+      "customer_id",
+      "salon_id"
+    ]
+  }
+}
